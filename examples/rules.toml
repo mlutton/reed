@@ -1,0 +1,15 @@
+# Made-up rules. A rule has a name, a reason and either a pattern (a regular expression, matched
+# ignoring case) or kind = "email".
+
+[[rules]]
+name = "codename"
+reason = "the made-up project codename Bluebird is not public"
+pattern = '\bbluebird\b'
+
+[[rules]]
+name = "email"
+reason = "an email address, except the ones listed here and addresses at a reserved domain"
+kind = "email"
+allowed_addresses = []
+allowed_domains = ["users.noreply.github.com"]
+allowed_local_parts = ["git"]

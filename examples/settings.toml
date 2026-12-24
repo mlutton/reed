@@ -1,0 +1,10 @@
+# An example settings file for the private-text scan. Every rule here is made up.
+# Try it: python3 -m reed.shell.private_scan --settings examples/settings.toml --rules
+
+[private-scan]
+# The path is from this file's folder. Rules may instead be written here, as [[private-scan.rules]].
+rules_file = "rules.toml"
+
+[private-scan.skip]
+# `--repo handbook` does not run these rules.
+handbook = ["codename"]
