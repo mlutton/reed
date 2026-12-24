@@ -337,6 +337,23 @@ class HookTests(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("reed.privateScan", done.stdout)
 
+    def test_a_scan_that_is_not_executable_is_refused(self):
+        self.scan.chmod(0o644)
+        self.write("a.txt", "fine\n")
+        self.git("add", "a.txt")
+        done = self.run_pre_commit()
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("(an executable file)", done.stdout)
+
+    def test_a_scan_that_cannot_be_started_is_refused_in_one_line(self):
+        self.scan.write_text("#!/nonexistent/interpreter\n")
+        self.write("a.txt", "fine\n")
+        self.git("add", "a.txt")
+        done = self.run_pre_commit()
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertEqual(len(done.stdout.splitlines()), 1, done.stdout)
+        self.assertIn("could not be started", done.stdout)
+
     def test_the_message_hook_alone_refuses_with_the_key_unset(self):
         self.git("config", "--unset", "reed.privateScan")
         message = self.repo / "msg"

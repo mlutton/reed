@@ -152,7 +152,11 @@ def main(argv):
             refuse(f"cannot read the staged content of (git add it again): {shown}")
             bad = True
             continue
-        done = subprocess.run([scan, "-"], input=blob.stdout, stdout=sys.stderr)
+        try:
+            done = subprocess.run([scan, "-"], input=blob.stdout, stdout=sys.stderr)
+        except OSError:
+            refuse("the private-text scan could not be started (point git config reed.privateScan at a program that runs)")
+            return 1
         if done.returncode != 0:
             refuse(f"the private-text scan failed on the staged content of (remove what it names and git add again): {shown}")
             bad = True
