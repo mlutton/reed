@@ -29,9 +29,9 @@ jobs:
       fail-fast: false
       matrix:
         python: ${{ fromJSON(needs.versions.outputs.list) }}
-    # Each stage of the check runs under its own 300 second budget (checks/all.sh); this limit ends
-    # a hang in the setup steps.
-    timeout-minutes: 10
+    # Each stage of the check runs under its own 300 second budget (checks/all.sh); this limit
+    # bounds the whole job, both stages and the setup steps included.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -27,7 +27,7 @@ Each repository that uses the two shared files commits its own byte-for-byte cop
 
 ## Commit hooks
 
-`.githooks/` refuses a commit with an author or committer address that is not the clone's no-reply address, or whose new content or message fails a private-text scan. Switch it on once per clone; the scan is a program you supply:
+`.githooks/` refuses a commit with an author or committer address that is not the clone's no-reply address, or whose new content or message fails a private-text scan. Switch it on once per clone. The scan is a program you supply: it is called with `-`, reads the text on standard input and exits non-zero to refuse. `git commit --no-verify`, rebase, cherry-pick and `am` skip the checks.
 
 ```
 git config core.hooksPath .githooks

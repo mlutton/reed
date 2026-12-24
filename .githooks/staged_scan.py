@@ -116,7 +116,7 @@ def main(argv):
         stdout=subprocess.PIPE, env=git_env,
     )
     if listing.returncode != 0:
-        refuse("cannot list the staged files")
+        refuse("cannot list the staged files; run git status and fix what it reports")
         return 1
     try:
         entries = staged_entries(listing.stdout)
@@ -149,12 +149,12 @@ def main(argv):
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env,
         )
         if kind.returncode != 0 or blob.returncode != 0:
-            refuse(f"cannot read the staged content of: {shown}")
+            refuse(f"cannot read the staged content of (git add it again): {shown}")
             bad = True
             continue
         done = subprocess.run([scan, "-"], input=blob.stdout, stdout=sys.stderr)
         if done.returncode != 0:
-            refuse(f"the private-text scan failed on the staged content of: {shown}")
+            refuse(f"the private-text scan failed on the staged content of (remove what it names and git add again): {shown}")
             bad = True
     return 1 if bad else 0
 

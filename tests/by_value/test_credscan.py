@@ -2,7 +2,7 @@
 
 The rule table, escaped quotes, placeholders, case folding, the differential run against the
 older patterns, the shared cases and long lines. They pin the behaviour of the scan as it was
-brought into this repository; each is shown to fail by removing the rule it covers.
+brought into this repository; the rule tables are shown to fail by removing a rule.
 Every token-shaped line is built at run time.
 """
 
@@ -426,7 +426,7 @@ class DifferentialAgainstOlderPatterns(unittest.TestCase):
 
 
 class SharedCredentialCases(unittest.TestCase):
-    """The table both scripts are tested on (credential_cases.py)."""
+    """The shared table of cases (credential_cases.py)."""
 
     def test_every_hit_is_flagged_with_its_rule(self):
         for rule, line, _ in credential_cases.HITS:

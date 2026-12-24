@@ -32,9 +32,9 @@
 # Exit codes:
 #   0  every stage passed
 #   1  a stage failed (the last line names it)
-#   2  the check could not run (a limit cannot be set, Python is under 3.12, no timeout, no
-#      version list, a listed Python is missing, or in one-version mode $PYTHON is not listed); one
-#      line says why
+#   2  the check could not run (the repository root cannot be found or entered, a limit cannot be
+#      set, Python is under 3.12, no timeout, no version list, a listed Python is missing, in
+#      one-version mode $PYTHON is not listed, or no temporary file can be made); one line says why
 #   3  an argument was given
 
 BUDGET_SECONDS=300
@@ -47,14 +47,14 @@ if [ "$#" -gt 0 ]; then
 fi
 
 PYTHON=${PYTHON:-python3}
-root=$(cd "$(dirname "$0")/.." && pwd) || { echo "check: could not run: cannot find the repository root"; exit 2; }
-cd "$root" || { echo "check: could not run: cannot enter $root"; exit 2; }
+root=$(cd "$(dirname "$0")/.." && pwd) || { echo "check: could not run: cannot find the repository root; run the script from inside a checkout"; exit 2; }
+cd "$root" || { echo "check: could not run: cannot enter $root; give yourself read and search permission on it"; exit 2; }
 
 if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
-    echo "check: could not run: $PYTHON is missing or is older than Python 3.12"
+    echo "check: could not run: $PYTHON is missing or is older than Python 3.12; set PYTHON to a newer one"
     exit 2
 fi
-command -v timeout >/dev/null 2>&1 || { echo "check: could not run: timeout is not installed"; exit 2; }
+command -v timeout >/dev/null 2>&1 || { echo "check: could not run: timeout is not installed; install coreutils"; exit 2; }
 (ulimit -f "$FILE_BLOCKS" && ulimit -v "$ADDRESS_KB") 2>/dev/null || {
     echo "check: could not run: the file-size or address-space limit cannot be set, because this shell's own limit is lower; raise it or start a shell without it"
     exit 2
@@ -73,12 +73,12 @@ find_python() {
 }
 
 versions=$(cat checks/python-versions 2>/dev/null)
-[ -n "$(printf '%s' "$versions" | tr -d '[:space:]')" ] || { echo "check: could not run: checks/python-versions is missing or empty"; exit 2; }
+[ -n "$(printf '%s' "$versions" | tr -d '[:space:]')" ] || { echo "check: could not run: checks/python-versions is missing or empty; list one X.Y version a line in it"; exit 2; }
 mine=$(minor_of "$PYTHON")
 others=
 if [ "${REED_CHECK_ONE_PYTHON:-}" = 1 ]; then
     printf '%s\n' "$versions" | grep -qxF "$mine" || {
-        echo "check: could not run: $PYTHON is Python $mine, which checks/python-versions does not list"
+        echo "check: could not run: $PYTHON is Python $mine, which checks/python-versions does not list; set PYTHON to a listed version or add it to the file"
         exit 2
     }
 else
@@ -93,7 +93,7 @@ else
     done
 fi
 
-output=$(mktemp) || { echo "check: could not run: cannot make a temporary file"; exit 2; }
+output=$(mktemp) || { echo "check: could not run: cannot make a temporary file; point TMPDIR at a folder you can write"; exit 2; }
 trap 'rm -f "$output"' EXIT
 
 stage() {
