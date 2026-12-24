@@ -17,10 +17,12 @@ Exit codes: 0 every file was scanned and is clean; 1 at least one hit (even when
 was unreadable); 2 usage error (a bad flag, no `--settings`, or a `--repo` name the settings do
 not list); 3 no hit, but a file could not be read, so it was not scanned; 4 the scan could not
 be set up: the settings, the rules or the credential rules could not be loaded (nothing was
-scanned). Post only on 0.
+scanned), or, run as a command, an error stopped the scan part way (hits may already be
+printed). Post only on 0.
 
 `main(argv, settings=FILE)` is for a program that fixes the settings file: `--settings` in
-`argv` is then a usage error. `main` returns its exit code and never raises SystemExit.
+`argv` is then a usage error. `main` returns its exit code and never raises SystemExit; an error
+part way through the scan is left to the caller, which must not read it as clean.
 """
 
 import argparse
@@ -106,7 +108,8 @@ def main(argv=None, settings=None):
     try:
         rules, skips = _load(path, privatescan, credscan.shown)
     except Refused as refusal:
-        print(f"private-scan: not scanned: {refusal}; do not post", file=sys.stderr)
+        line = " ".join(str(refusal).splitlines())  # a path may hold a line break
+        print(f"private-scan: not scanned: {line}; do not post", file=sys.stderr)
         return 4
     skip = privatescan.skipped(skips, args.repo)
     if skip is None:
@@ -137,5 +140,15 @@ def main(argv=None, settings=None):
     return privatescan.exit_code(hit_count, unreadable)
 
 
+def command():
+    """`main`, with anything it raises turned into one line and exit 4."""
+    try:
+        return main()
+    except BaseException as error:  # never a traceback, whose exit code 1 means a hit
+        print(f"private-scan: not fully scanned: an error stopped the scan ({type(error).__name__}); "
+              "fix its cause or give a smaller input; do not post", file=sys.stderr)
+        return 4
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(command())

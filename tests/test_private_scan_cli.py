@@ -90,6 +90,12 @@ class SettingsRefusals(Case):
             ("repeated name", INLINE + RULE, "repeats"),
             ("credential name", INLINE.replace('"codename"', '"github-token"'), "credential rule's name"),
             ("field of the wrong type", INLINE.replace("'bluebird'", "1"), "must be a string"),
+            ("email without a list", INLINE.replace("pattern = 'bluebird'", 'kind = "email"\n'
+                                                      "allowed_addresses = []\nallowed_domains = []"),
+             "exactly these keys"),
+            ("email list of the wrong type",
+             INLINE.replace("pattern = 'bluebird'", 'kind = "email"\nallowed_addresses = [1]\n'
+                            "allowed_domains = []\nallowed_local_parts = []"), "lists of strings"),
             ("skip not a table", INLINE.replace("[private-scan]\n", "[private-scan]\nskip = 1\n"),
              "not a table of lists"),
             ("skip not string lists", INLINE + '[private-scan.skip]\na = "codename"\n', "not a table of lists"),
@@ -130,6 +136,22 @@ class SettingsRefusals(Case):
 
     def test_an_unknown_repo_beside_refused_settings_is_refused_as_settings(self):
         self.assert_refused(self.scan("[private-scan]\n", "--repo", "nope"), "exactly one of")
+
+    def test_a_line_break_in_a_path_stays_on_one_line(self):
+        self.assert_refused(self.scan('[private-scan]\nrules_file = "a\\nb"\n'), "rules file", "could not be read")
+        self.assert_refused(self.run_scan("--settings", str(self.dir / "a\nb")), "settings file")
+
+    def test_an_error_part_way_is_one_line_and_exit_4(self):
+        for args, name in (((), "scan_line"), (("--rules",), "rule_lines")):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as copy:
+                shutil.copytree(ROOT / "reed", Path(copy, "reed"), ignore=shutil.ignore_patterns("__pycache__"))
+                with Path(copy, "reed", "core", "credscan.py").open("a") as handle:
+                    handle.write(f"\n\ndef {name}(*args):\n    raise MemoryError('{SECRET}')\n")
+                result = self.scan(INLINE, *args, stdin="bluebird\n", root=copy)
+                self.assertEqual(result.returncode, 4, result.stderr)
+                self.assertEqual(len(result.stderr.splitlines()), 1, result.stderr)
+                self.assertIn("do not post", result.stderr)
+                self.assertNotIn(SECRET, result.stdout + result.stderr)
 
     def test_credential_rules_that_cannot_be_loaded(self):
         for label, body in (("missing", None), ("syntax error", "def (:\n"),
