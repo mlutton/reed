@@ -17,7 +17,8 @@ EMAIL = {"name": "email", "reason": "made up", "kind": "email", "allowed_address
 
 
 def built(*rules, skip=None):
-    return privatescan.build(list(rules), {} if skip is None else skip)
+    found = privatescan.build(list(rules))
+    return found, privatescan.build_skips({} if skip is None else skip, found)
 
 
 def without(rule, key):
@@ -94,7 +95,7 @@ class Build(unittest.TestCase):
         for label, rules, skip, words in cases:
             with self.subTest(label):
                 with self.assertRaises(ValueError) as caught:
-                    privatescan.build(rules, skip)
+                    privatescan.build_skips(skip, privatescan.build(rules))
                 self.assertIn(words, str(caught.exception))
                 self.assertNotIn("\n", str(caught.exception))
 

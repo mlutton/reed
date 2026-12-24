@@ -59,7 +59,9 @@ def _load(path, privatescan, shown):
         if rules_file is not None:
             what, current = "rules file", os.path.join(os.path.dirname(path), rules_file)
             rules = privatescan.file_rules(_toml(current, what, shown))
-        return privatescan.build(rules, skip)
+        built = privatescan.build(rules)
+        what, current = "settings file", path  # the skip table is in the settings file
+        return built, privatescan.build_skips(skip, built)
     except Refused:
         raise
     except ValueError as error:

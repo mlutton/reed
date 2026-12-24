@@ -134,6 +134,15 @@ class SettingsRefusals(Case):
         (self.dir / "rules.toml").mkdir()
         self.assert_refused(self.scan(BY_FILE), "rules file", "could not be read")
 
+    def test_a_bad_skip_beside_a_rules_file_names_the_settings_file(self):
+        self.write("rules.toml", RULES_FILE)
+        for label, value, words in (("unknown rule", '["typo"]', "not one of these rules"),
+                                    ("not a list", "3", "not a table of lists")):
+            with self.subTest(label):
+                result = self.scan(BY_FILE + f"[private-scan.skip]\nhandbook = {value}\n")
+                self.assert_refused(result, "settings file", "settings.toml", words)
+                self.assertNotIn("rules.toml", result.stderr)
+
     def test_an_unknown_repo_beside_refused_settings_is_refused_as_settings(self):
         self.assert_refused(self.scan("[private-scan]\n", "--repo", "nope"), "exactly one of")
 

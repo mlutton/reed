@@ -12,7 +12,8 @@ Interface.
 
   section(settings)        (rules_file, rules, skip) from the parsed settings
   file_rules(data)         the rules of a parsed rules file
-  build(rules, skip)       (built rules, {repository: names not run})
+  build(rules)             the built rules
+  build_skips(skip, built) {repository: names not run}
   skipped(skips, repo)     the names `repo` switches off, or None for a name the settings lack
   line_hits(line, rule)    whether one rule matches one line
   scan(text, rules, skip)  [(line number, rule name)], the settings' rules before the credential ones
@@ -94,8 +95,8 @@ def _rule(number, rule):
     return name, reason, pattern, None
 
 
-def build(rules, skip):
-    """`(built rules, {repository: names not run})` from the parsed rules and skip table."""
+def build(rules):
+    """The built rules, in the order given, from the parsed rules."""
     if not isinstance(rules, list) or not all(isinstance(rule, dict) for rule in rules):
         raise ValueError("rules is not an array of tables; write each rule as its own [[...rules]] table")
     if not rules:
@@ -110,11 +111,17 @@ def build(rules, skip):
         if name in credential_names:
             raise ValueError(f"rule {number} has a credential rule's name; rename it")
         names.append(name)
+    return built
+
+
+def build_skips(skip, rules):
+    """`{repository: names not run}` from the parsed skip table and the built rules."""
     if not isinstance(skip, dict) or not all(_strings(value) for value in skip.values()):
         raise ValueError("[private-scan.skip] is not a table of lists of rule names; write NAME = [\"rule\"]")
+    names = [rule[0] for rule in rules]
     if any(name not in names for value in skip.values() for name in value):
         raise ValueError("[private-scan.skip] names a rule that is not one of these rules; name only rules listed")
-    return built, {repo: tuple(value) for repo, value in skip.items()}
+    return {repo: tuple(value) for repo, value in skip.items()}
 
 
 def skipped(skips, repo):
