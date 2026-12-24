@@ -1,0 +1,25 @@
+{
+  "root": "../..",
+  "core_folder": "reed/core",
+  "core_modules": [
+    "credscan.py"
+  ],
+  "allowed_names": {
+    "re": [
+      "I",
+      "compile",
+      "fullmatch",
+      "match",
+      "search"
+    ]
+  },
+  "builtins_allowed": [
+    "int",
+    "len",
+    "max"
+  ],
+  "dunder_exceptions": {},
+  "private_exceptions": {
+    "_name (one underscore, a bare name)": "a module's own helper, defined in the module; importing one from another module is refused"
+  }
+}

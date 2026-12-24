@@ -6,7 +6,10 @@ This is a public repository: nothing in any file, commit message or pull request
 
 - Work in your own git worktree beside the clone, made from `origin/main`. Leave the main clone and other worktrees as they are.
 - The rules are in `CODING_STANDARDS_SHARED.md`, then `CODING_STANDARDS.md`.
-- The check command is `python3 -m unittest discover -s tests`. A test run starts under `ulimit -f 200000; ulimit -v 4000000`.
+- The check command is `./checks/all.sh`. A test run by hand starts under `ulimit -f 200000; ulimit -v 4000000`.
+- A test file under `tests/` that starts a process takes its environment from `tests/testenv.py`.
+- `reed/core/credscan.py` is a module of scanning functions with no command line. Using it takes a program that reads the text and calls them (`README.md`, The credential scan).
+- Reed is the source of the two shared files, `CODING_STANDARDS_SHARED.md` and `shared/test_the_core_has_no_effects.py`. A change to either is made in Reed by pull request, and a change to the check changes its tests in the same pull request.
 - `CODING_STANDARDS_SHARED.md` and `shared/test_the_core_has_no_effects.py` are copied byte for byte into other repositories: change them only when the ticket says so, and keep them free of anything that holds for one repository only.
 - Merging and repository settings are the owner's.
 
