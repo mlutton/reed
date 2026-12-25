@@ -2,7 +2,8 @@
   "root": "../..",
   "core_folder": "reed/core",
   "core_modules": [
-    "credscan.py"
+    "credscan.py",
+    "privatescan.py"
   ],
   "allowed_names": {
     "re": [
@@ -14,9 +15,20 @@
     ]
   },
   "builtins_allowed": [
+    "Exception",
+    "ValueError",
+    "all",
+    "any",
+    "dict",
+    "enumerate",
     "int",
+    "isinstance",
     "len",
-    "max"
+    "list",
+    "max",
+    "set",
+    "str",
+    "tuple"
   ],
   "dunder_exceptions": {},
   "private_exceptions": {

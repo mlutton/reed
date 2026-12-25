@@ -8,7 +8,7 @@ This is a public repository: nothing in any file, commit message or pull request
 - The rules are in `CODING_STANDARDS_SHARED.md`, then `CODING_STANDARDS.md`.
 - The check command is `./checks/all.sh`. A test run by hand starts under `ulimit -f 200000; ulimit -v 4000000`.
 - A test file under `tests/` that starts a process takes its environment from `tests/testenv.py`.
-- `reed/core/credscan.py` is a module of scanning functions with no command line. Using it takes a program that reads the text and calls them (`README.md`, The credential scan).
+- `reed/core/credscan.py` is a module of scanning functions with no command line. `reed/core/privatescan.py` builds rules from parsed settings and applies them; `reed/shell/private_scan.py` is the command that runs both (`README.md`, The private-text scan). Rules belong to the repository that uses the scan: the rules here, in `examples/`, are made up.
 - Reed is the source of the two shared files, `CODING_STANDARDS_SHARED.md` and `shared/test_the_core_has_no_effects.py`. A change to either is made in Reed by pull request, and a change to the check changes its tests in the same pull request.
 - `CODING_STANDARDS_SHARED.md` and `shared/test_the_core_has_no_effects.py` are copied byte for byte into other repositories: change them only when the ticket says so, and keep them free of anything that holds for one repository only.
 - Merging and repository settings are the owner's.
