@@ -1,4 +1,8 @@
-"""The quota arithmetic, by value. Every time is passed in."""
+"""The quota arithmetic, by value. Every time is passed in.
+
+Most of these pin behaviour carried over unchanged from an earlier copy of the code; on the commit before
+this module they fail only because it does not exist.
+"""
 import datetime
 import math
 import unittest

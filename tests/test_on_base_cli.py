@@ -1,4 +1,8 @@
-"""`test-on-base` through its command line and its `main`, against a throwaway stand-in clone."""
+"""`test-on-base` through its command line and its `main`, against a throwaway stand-in clone.
+
+Most of these pin behaviour carried over unchanged from an earlier copy of the code; on the commit before
+this module they fail only because it does not exist.
+"""
 import contextlib
 import io
 import os

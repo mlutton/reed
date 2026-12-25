@@ -1,4 +1,8 @@
-"""The decisions of `test-on-base`, by value."""
+"""The decisions of `test-on-base`, by value.
+
+Most of these pin behaviour carried over unchanged from an earlier copy of the code; on the commit before
+this module they fail only because it does not exist.
+"""
 import json
 import unittest
 from pathlib import Path
