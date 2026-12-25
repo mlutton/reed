@@ -43,7 +43,8 @@ def cannot_tell(reason):
 
 def burn(used_percent, window_minutes, resets_at, now):
     """The pace of a window at `now` (epoch seconds), as a dict with `cannot_tell` None, or `cannot_tell` set to a
-    reason and every other key None. Never raises.
+    reason and every other key None. It does not check that the arithmetic can hold a number: one too large for a
+    float, such as 10**400, raises OverflowError.
 
     elapsed_percent: the share of the window gone; pace: used / elapsed; projected_percent: pace * 100, not capped;
     runs_out_at: epoch seconds when 100% is reached at the average rate, only when projected_percent is above 100;
@@ -86,7 +87,8 @@ def recent(readings, resets_at, now, hours=RECENT_HOURS, *, reset_seconds):
     percentage is not taken as a sign of a new window. A dict `{points, span_hours, projected_percent,
     cannot_tell: None}`: the points used between the first and last kept reading, their distance in hours, and the
     share used at the reset at that rate from the newest reading (not capped). Or `{cannot_tell: <reason>}` for
-    fewer than two kept readings, two at one time, or a negative difference. Never raises."""
+    fewer than two kept readings, two at one time, or a negative difference. Numbers too large for float
+    arithmetic, such as 10**400, raise OverflowError."""
     reset, present = number(resets_at), number(now)
     if reset is None or present is None:
         return {"cannot_tell": "the reset time or the present time is missing"}
