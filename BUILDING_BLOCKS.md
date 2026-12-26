@@ -25,7 +25,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B5.** The present time is an argument of the decision; a timer only fires, and no count of firings is kept.
   Code: `reed/core/quota.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/by_value/test_the_core_has_no_effects.py`, in part.
-- **B6.** A new guard that cannot tell refuses in one line: what was not done, why, the fix. Over open input it may let a case pass, and documents it.
+- **B6.** A new guard that cannot tell refuses in one line: what was not done, why, a fix as **Fail closed** says. Open input may pass, documented.
   Code: `.githooks/pre-commit`, `reed/shell/private_scan.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/test_private_scan_cli.py`, in part.
 - **B7.** A new or changed exit code of a tool means one thing, and the tool's header lists it.
@@ -58,9 +58,9 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 
 ## The scan
 
-- **B15.** Hooks refuse a commit lacking the clone's no-reply address or a passing scan of content and message; --no-verify, rebase, cherry-pick, am skip them.
+- **B15.** Without --no-verify, hooks refuse a git commit or git merge commit lacking the no-reply address or a passing scan of message and staged changes.
   Code: `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/staged_scan.py`, `.githooks/pre-merge-commit`. Record: `README.md`.
-  Check: `tests/by_value/test_the_hooks.py`.
+  Check: `tests/by_value/test_the_hooks.py`, in part.
 - **B16.** A hit is reported by the rule's name, never by the text that matched.
   Code: `reed/core/credscan.py`, `reed/core/privatescan.py`, `reed/shell/private_scan.py`. Record: `README.md`.
   Check: `tests/test_private_scan_cli.py`.
