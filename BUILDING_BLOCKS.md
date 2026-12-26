@@ -23,7 +23,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
   Code: `reed/shell/private_scan.py`, `reed/shell/on_base.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `review`.
 - **B5.** The present time is an argument of the decision; a timer only fires, and no count of firings is kept.
-  Code: `reed/core/quota.py`. Record: `CODING_STANDARDS_SHARED.md`.
+  Code: `none`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/by_value/test_the_core_has_no_effects.py`, in part.
 - **B6.** A guard that cannot establish its fact refuses in one line: what was not done, what is unknown, the fix. Over open input it may pass and documents it.
   Code: `.githooks/pre-commit`, `reed/shell/private_scan.py`. Record: `CODING_STANDARDS_SHARED.md`.
@@ -64,7 +64,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B16.** A hit is reported by the rule's name, never by the text that matched.
   Code: `reed/core/credscan.py`, `reed/core/privatescan.py`, `reed/shell/private_scan.py`. Record: `README.md`.
   Check: `tests/test_private_scan_cli.py`.
-- **B17.** Every rule of the scan takes time linear in the length of a line.
+- **B17.** Every rule the scan itself ships takes time linear in the length of a line.
   Code: `reed/core/credscan.py`, `reed/core/privatescan.py`. Record: `reed/core/credscan.py`.
   Check: `tests/by_value/test_credscan.py`, `tests/by_value/test_privatescan.py`, in part.
 - **B18.** A change to the credential rules only widens what they catch, apart from placeholders named in the code.
