@@ -2,6 +2,7 @@
 
 Reed holds the rules every repository is held to and the checkers that enforce them. These are the patterns its code reuses: a change follows them,
 or says in its pull request why it departs; a rule changes by its own pull request.
+Older code that does not yet follow one is brought in line when it is next touched.
 `Code:` is where the pattern lives. `Record:` is the file that states the rule or its reason, or `none`. `Check:` is how the rule is held: a test or
 check (`in part` when it holds only part of the rule), `review` when only a reader can judge it, or `none yet` with what could hold it.
 
@@ -28,7 +29,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B6.** A guard that cannot establish its fact refuses in one line: what was not done, what is unknown, the fix. Over open input it may pass and documents it.
   Code: `.githooks/pre-commit`, `reed/shell/private_scan.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/test_private_scan_cli.py`, in part.
-- **B7.** Each exit code of a tool means one thing, and the tool's header lists them.
+- **B7.** Each exit code a tool gives for its input means one thing, and its header lists them; --help and the scan's --rules also exit 0.
   Code: `reed/shell/private_scan.py`, `reed/shell/on_base.py`, `checks/all.sh`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `review`.
 - **B8.** A decision is tested in one process from a table of cases; the shell is tested by running the real file.
@@ -48,7 +49,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 
 - **B12.** A tool's private rules come from the caller's settings file, in a section for that tool; there is no shared section.
   Code: `reed/core/privatescan.py`, `reed/shell/private_scan.py`. Record: `README.md`.
-  Check: `tests/by_value/test_privatescan.py`.
+  Check: `tests/by_value/test_privatescan.py`, `tests/test_private_scan_cli.py`.
 - **B13.** A missing or unreadable settings file is a refusal, never an empty set of rules.
   Code: `reed/shell/private_scan.py`. Record: `README.md`.
   Check: `tests/test_private_scan_cli.py`.
@@ -74,7 +75,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 ## Callers
 
 - **B19.** A repository that uses a Reed tool runs it from a pinned commit of Reed; the two shared files are copied, byte for byte.
-  Code: `reed/shell/private_scan.py`, `reed/shell/on_base.py`. Record: `README.md`.
+  Code: `reed/shell/private_scan.py`, `reed/shell/on_base.py`, `shared/test_the_core_has_no_effects.py`. Record: `README.md`.
   Check: `review`.
 - **B20.** A test run against a base commit counts as red only when an assertion failed; other errors are inconclusive.
   Code: `reed/core/onbase.py`. Record: `README.md`.
