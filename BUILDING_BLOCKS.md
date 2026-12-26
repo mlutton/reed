@@ -75,7 +75,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 ## Callers
 
 - **B19.** A repository that uses a Reed tool runs it from a pinned commit of Reed; the two shared files are copied, byte for byte.
-  Code: `reed/shell/private_scan.py`, `reed/shell/on_base.py`, `shared/test_the_core_has_no_effects.py`. Record: `README.md`.
+  Code: `reed/shell/private_scan.py`, `reed/shell/on_base.py`, `shared/test_the_core_has_no_effects.py`, `CODING_STANDARDS_SHARED.md`. Record: `README.md`.
   Check: `review`.
 - **B20.** A test run against a base commit counts as red only when an assertion failed; other errors are inconclusive.
   Code: `reed/core/onbase.py`. Record: `README.md`.
