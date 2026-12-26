@@ -2,7 +2,6 @@
 
 Reed holds the shared coding standards and checkers that repositories copy or run. These are the patterns its code reuses: a change follows them,
 or says in its pull request why it departs; a rule changes by its own pull request.
-Older code that does not yet follow one is brought in line when it is next touched.
 `Code:` is where the pattern lives. `Record:` is the file that states the rule or its reason, or `none`. `Check:` is how the rule is held: a test or
 check (`in part` when it holds only part of the rule), `review` when only a reader can judge it.
 
@@ -26,7 +25,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B5.** The present time is an argument of the decision; a timer only fires, and no count of firings is kept.
   Code: `reed/core/quota.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/by_value/test_the_core_has_no_effects.py`, in part.
-- **B6.** A new guard that cannot establish its fact refuses in one line: what was not done, what is unknown, the fix. Over open input it may document a pass.
+- **B6.** A new guard that cannot tell refuses in one line: what was not done, why, the fix. Over open input it may let a case pass, and documents it.
   Code: `.githooks/pre-commit`, `reed/shell/private_scan.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/test_private_scan_cli.py`, in part.
 - **B7.** A new or changed exit code of a tool means one thing, and the tool's header lists it.
