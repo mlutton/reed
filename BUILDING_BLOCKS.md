@@ -58,7 +58,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 
 ## The scan
 
-- **B15.** Without --no-verify, hooks refuse a git commit or git merge commit lacking the no-reply address or a passing scan of message and staged changes.
+- **B15.** Without --no-verify, hooks refuse a git commit or git merge lacking the clone's no-reply address or a passing scan of message and staged changes.
   Code: `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/staged_scan.py`, `.githooks/pre-merge-commit`. Record: `README.md`.
   Check: `tests/by_value/test_the_hooks.py`, in part.
 - **B16.** A hit is reported by the rule's name, never by the text that matched.
