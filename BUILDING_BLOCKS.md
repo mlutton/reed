@@ -25,7 +25,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B5.** The present time is an argument of the decision; a timer only fires, and no count of firings is kept.
   Code: `reed/core/quota.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/by_value/test_the_core_has_no_effects.py`, in part.
-- **B6.** A new guard that cannot tell refuses in one line: what was not done, why, a fix as **Fail closed** says. Open input may pass, documented.
+- **B6.** A new guard that cannot tell refuses in one line: what was not done, why, a fix as **Fail closed** says. Over open input it may pass, documented.
   Code: `.githooks/pre-commit`, `reed/shell/private_scan.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/test_private_scan_cli.py`, in part.
 - **B7.** A new or changed exit code of a tool means one thing, and the tool's header lists it.
