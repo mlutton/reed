@@ -2,6 +2,12 @@
 
 Reed holds coding standards that several repositories share, and small tools that each do one job.
 
+## What belongs here
+
+Reed holds the rules every repository is held to and the checkers that enforce them: the shared coding standards, the shared core check, the scan for text bound for somewhere public, and the command that shows a new test fails without its change.
+
+Before adding something, ask: does it check a repository, or its text, against the rules? If it does not, it belongs with whatever owns that job. That more than one repository would use it is not, by itself, a reason to put it here.
+
 ## The credential scan
 
 `reed/core/credscan.py` takes text and returns the names of the credential rules it matches. A hit is a rule's name, never the matched text.
