@@ -3,24 +3,45 @@
   "core_folder": "reed/core",
   "core_modules": [
     "credscan.py",
-    "privatescan.py"
+    "onbase.py",
+    "privatescan.py",
+    "quota.py"
   ],
   "allowed_names": {
+    "json": [
+      "loads"
+    ],
+    "math": [
+      "isfinite"
+    ],
+    "pathlib": [
+      "PurePath"
+    ],
     "re": [
       "I",
       "compile",
       "fullmatch",
       "match",
       "search"
+    ],
+    "stat": [
+      "S_ISDIR",
+      "S_ISLNK",
+      "S_ISREG"
     ]
   },
   "builtins_allowed": [
     "Exception",
+    "KeyError",
+    "TypeError",
     "ValueError",
+    "abs",
     "all",
     "any",
+    "bool",
     "dict",
     "enumerate",
+    "float",
     "int",
     "isinstance",
     "len",
@@ -28,7 +49,9 @@
     "max",
     "set",
     "str",
-    "tuple"
+    "tuple",
+    "type",
+    "zip"
   ],
   "dunder_exceptions": {},
   "private_exceptions": {
