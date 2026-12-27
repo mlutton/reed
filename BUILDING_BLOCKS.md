@@ -1,7 +1,8 @@
 # Reed building blocks
 
 Reed holds the shared coding standards and checkers that repositories copy or run. These are the patterns its code reuses: a change follows them,
-or says in its pull request why it departs; a rule changes by its own pull request.
+and departs only on the owner's ruling, named in its pull request. A rule whose `Record:` is `CODING_STANDARDS_SHARED.md` allows no departure,
+because that file does not let a repository loosen it. A rule changes by its own pull request.
 `Code:` is where the pattern lives. `Record:` is the file that states the rule or its reason, or `none`. `Check:` is how the rule is held: a test or
 check (`in part` when it holds only part of the rule), `review` when only a reader can judge it.
 
@@ -25,7 +26,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B5.** The present time is an argument of the decision; a timer only fires, and no count of firings is kept.
   Code: `reed/core/quota.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/by_value/test_the_core_has_no_effects.py`, in part.
-- **B6.** A new guard that cannot tell refuses in one line: what was not done, why, a fix as **Fail closed** says. Over open input it may pass, documented.
+- **B6.** A new guard that cannot tell refuses in one line, naming a fix only as **Fail closed** allows. Over open input it may let input through, documented.
   Code: `.githooks/pre-commit`, `reed/shell/private_scan.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/test_private_scan_cli.py`, in part.
 - **B7.** A new or changed exit code of a tool means one thing, and the tool's header lists it.
@@ -40,7 +41,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B10.** A new guard over a known set of entries names what it lets through and refuses the rest.
   Code: `.githooks/staged_scan.py`, `shared/test_the_core_has_no_effects.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/by_value/test_staged_scan_decision.py`, in part.
-- **B11.** A fault in a guard's own code takes the failure path the guard's documentation states.
+- **B11.** A fault in a new guard's own code refuses; only a guard over open input may let the input through, and its documentation says so.
   Code: `reed/shell/private_scan.py`. Record: `none`.
   Check: `tests/test_private_scan_cli.py`, in part.
 
