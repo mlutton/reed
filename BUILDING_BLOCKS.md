@@ -26,7 +26,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B5.** The present time is an argument of the decision; a timer only fires, and no count of firings is kept.
   Code: `reed/core/quota.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/by_value/test_the_core_has_no_effects.py`, in part.
-- **B6.** A new guard that cannot tell refuses in one line, naming a fix only as **Fail closed** allows. Over open input it may let input through, documented.
+- **B6.** A new guard that cannot tell refuses in one line, a fix only as **Fail closed** allows. Over open input it may let the input through, documented.
   Code: `.githooks/pre-commit`, `reed/shell/private_scan.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/test_private_scan_cli.py`, in part.
 - **B7.** A new or changed exit code of a tool means one thing, and the tool's header lists it.
@@ -41,7 +41,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B10.** A new guard over a known set of entries names what it lets through and refuses the rest.
   Code: `.githooks/staged_scan.py`, `shared/test_the_core_has_no_effects.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/by_value/test_staged_scan_decision.py`, in part.
-- **B11.** A fault in a new guard's own code refuses; only a guard over open input may let the input through, and its documentation says so.
+- **B11.** A fault in a new guard's own code refuses; only a guard over open input may let the input through, as **Fail closed** allows, and documents it.
   Code: `reed/shell/private_scan.py`. Record: `none`.
   Check: `tests/test_private_scan_cli.py`, in part.
 
