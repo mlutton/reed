@@ -130,10 +130,6 @@ class Results(unittest.TextTestResult):
         super().addSubTest(test, subtest, err)
 
 
-tests_root = os.environ["TEST_ON_BASE_TESTS_ROOT"]
-if tests_root:
-    sys.path.append(tests_root)
-
 sibling_path, served_names, other_names = json.loads(os.environ["TEST_ON_BASE_SIBLINGS"])
 refused = []
 driver_process = os.getpid()
@@ -155,10 +151,15 @@ class Siblings:
         return importlib.machinery.PathFinder.find_spec(name, [sibling_path])
 
 
-# A name the interpreter already has would be answered by it, not by the folder.
+# A name the interpreter already has would be answered by it, not by the folder. Asked before the
+# tests root joins the search path: names in the trees are sibling_names' to judge.
 if served_names and not any(name in sys.modules or importlib.util.find_spec(name) is not None
                             for name in served_names + other_names):
     sys.meta_path.append(Siblings)
+
+tests_root = os.environ["TEST_ON_BASE_TESTS_ROOT"]
+if tests_root:
+    sys.path.append(tests_root)
 
 with redirect_stdout(sys.stderr):
     loader = unittest.TestLoader()
