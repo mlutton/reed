@@ -33,12 +33,16 @@ name only when every selected file is in one folder below tests/, no module name
 in that folder is held anywhere else in the base or the working clone, and the
 sibling's file or package is the same in the base and the working clone, with
 the selected files laid over the base. So select each changed helper module; a
-changed or new sibling package cannot be served. A package needs `__init__.py`,
-and a helper that git ignores is not served. A folder name the standard library
-or an installed package also has switches sibling imports off. Where the folder
-serves siblings, asking for one that is not served is exit 2, even when the test
-catches the error; where the folder serves no sibling, a test that catches the failed import can make exit 0 or 1 wrong.
-An unreadable folder in the clone that git does not ignore makes such a run exit 2.
+changed or new sibling package cannot be served. A package needs `__init__.py`.
+A folder name the standard library or an installed package also has switches
+sibling imports off. Where the folder serves siblings, asking for one that is not
+served is exit 2, even when the test catches the error;
+where the folder serves no sibling, a test that catches the failed import can make exit 0 or 1 wrong.
+A helper that git ignores, or a compiled module, is not served and asking for it is
+not noticed, so a test that catches that failed import can make exit 0 or 1
+wrong. When every selected file
+is in one folder below tests/, an unreadable folder in the clone that git does not
+ignore makes the run exit 2.
 Every file that is not selected is the base's, one a helper reads included, and
 an unselected changed file can make exit 0 or 1 wrong. A child process of the
 tests searches no sibling folder, though a forked child keeps what its parent
@@ -55,8 +59,9 @@ Exit codes (the answer line goes to standard output for 0 and 1, standard error 
   1  Tests passed on the base.
   2  Inconclusive, including bad input, no runnable tests, a load or run
      error without an assertion failure, a sibling asked for and not served,
-     an unexpected error, or an interpreter, limit or cleanup failure. A missing import is exit 2 because this command cannot show a
-     regression for a change that only adds modules.
+     an unexpected error, or an interpreter, limit or cleanup failure. A missing
+     import is exit 2 because this command cannot show a regression for a change
+     that only adds modules.
 
 `main(argv, prog=NAME)` returns one of those codes, or 0 for `--help`, and never
 raises SystemExit; NAME is what the usage lines call the command.
