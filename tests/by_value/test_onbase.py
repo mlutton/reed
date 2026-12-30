@@ -115,6 +115,8 @@ class Core(unittest.TestCase):
             ("extra working file", both, {**both, "tests/x/pack/new.py": b""}, ["helper"], ["pack"]),
             ("content is None", {**both, "tests/x/helper.py": None}, {**both, "tests/x/helper.py": None},
              ["pack"], ["helper"]),
+            ("a cache file differs", {**both, "tests/x/pack/__pycache__/a.pyc": b"1"},
+             {**both, "tests/x/pack/__pycache__/a.pyc": b"2"}, ["helper", "pack"], []),
             ("link at the package", both, {**both, "tests/x/pack": None}, ["helper"], ["pack"]),
         ):
             with self.subTest(label):

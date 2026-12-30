@@ -40,7 +40,7 @@ def sibling_names(folder, base_paths, working_paths, export_files, working_files
     A module name is an entry's name less `.py`, when that is an identifier not starting `__`. Both lists
     are empty when any name in the folder is also a component of some other path. `export_files` and
     `working_files` map each path under the folder to its bytes, or None for what is not a regular file or
-    lies behind a link.
+    lies behind a link. Nothing under a `__pycache__` folder is compared.
     """
     depth = len(PurePath(folder).parts)
     inside, elsewhere = {}, set()
@@ -62,12 +62,13 @@ def sibling_names(folder, base_paths, working_paths, export_files, working_files
         module, package = f"{folder}/{name}.py", f"{folder}/{name}"
         same = False
         if module in export_files or f"{package}/__init__.py" in export_files:
-            held, there = (
+            exported, working = (
                 {path: data for path, data in files.items()
-                 if path in (module, package) or path.startswith(f"{package}/")}
+                 if (path in (module, package) or path.startswith(f"{package}/"))
+                 and "__pycache__" not in path.split("/")}
                 for files in (export_files, working_files)
             )
-            same = held == there and None not in held.values()
+            same = exported == working and None not in exported.values()
         (served if same else others).append(name)
     return served, others
 

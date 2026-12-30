@@ -54,7 +54,6 @@ class Main(unittest.TestCase):
         self.assertIn("Exit 2: argument error:", err)
 
     def test_help_says_what_the_command_cannot_show(self):
-        """AC6, AC17 and AC21."""
         _, out, _ = self.call(["--help"])
         text = " ".join(out.split())
         for phrase in (
@@ -485,7 +484,6 @@ class Command(unittest.TestCase):
         self.probe("tests/x/test_a.py", f"{more}\nfrom helper import VALUE\nself.assertEqual(VALUE, {want!r})")
 
     def test_selected_files_import_a_sibling_module_and_package(self):
-        """AC1."""
         self.commit({"tests/by_value/helper.py": "VALUE = 'module'",
                      "tests/by_value/pack/__init__.py": "VALUE = 'package'"})
         self.probe("tests/by_value/test_a.py", "from helper import VALUE\nself.assertEqual(VALUE, 'module')")
@@ -493,27 +491,23 @@ class Command(unittest.TestCase):
         self.assert_passes("tests/by_value/test_a.py", "tests/by_value/test_b.py")
 
     def test_a_selected_helper_is_served_as_the_working_copy(self):
-        """AC18."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'"})
         self.write("tests/x/helper.py", "VALUE = 'working'")
         self.use_helper("working")
         self.assert_passes("tests/x/test_a.py", "tests/x/helper.py")
 
     def test_a_new_selected_helper_is_served(self):
-        """AC18."""
         self.write("tests/x/helper.py", "VALUE = 'new'")
         self.use_helper("new")
         self.assert_passes("tests/x/test_a.py", "tests/x/helper.py")
 
     def test_another_changed_sibling_does_not_stop_an_unchanged_one(self):
-        """AC18."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'", "tests/x/util.py": "X = 1"})
         self.write("tests/x/util.py", "X = 2")
         self.use_helper()
         self.assert_passes()
 
     def test_a_caught_import_of_a_changed_sibling_is_inconclusive(self):
-        """AC18."""
         self.commit({"tests/x/util.py": "X = 1"})
         self.write("tests/x/util.py", "X = 2")
         self.probe("tests/x/test_a.py", """
@@ -527,33 +521,28 @@ class Command(unittest.TestCase):
         self.assertIn("sibling not served: util", result.stderr)
 
     def test_pins_two_selected_folders_serve_no_sibling(self):
-        """AC15 (a)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'"})
         self.use_helper()
         self.probe("tests/y/test_b.py", "pass")
         self.assert_no_sibling("tests/x/test_a.py", "tests/y/test_b.py")
 
     def test_pins_a_name_the_change_adds_elsewhere(self):
-        """AC15 (b)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'"})
         self.write("src/helper.py", "")
         self.use_helper()
         self.assert_no_sibling()
 
     def test_pins_a_name_committed_elsewhere(self):
-        """AC15 (c)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'", "other/helper.py": ""})
         self.use_helper()
         self.assert_no_sibling()
 
     def test_pins_the_tests_root_answers_as_before(self):
-        """AC15 (d)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'", "tests/helper.py": "VALUE = 'root'"})
         self.use_helper("root")
         self.assert_passes()
 
     def test_pins_a_finder_added_by_a_test_answers_first(self):
-        """AC15 (e)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'"})
         self.use_helper("added", more=textwrap.dedent("""
             import importlib.machinery
@@ -571,7 +560,6 @@ class Command(unittest.TestCase):
         self.assert_passes()
 
     def test_pins_a_forked_child_is_served_nothing(self):
-        """AC15 (f)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'"})
         self.probe("tests/x/test_a.py", """
             child = os.fork()
@@ -586,33 +574,28 @@ class Command(unittest.TestCase):
         self.assert_passes()
 
     def test_pins_one_shared_name_switches_off_the_whole_folder(self):
-        """AC15 (g)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'", "tests/x/util.py": "", "tests/util.py": ""})
         self.use_helper(more="import util")
         self.assert_no_sibling()
 
     def test_pins_a_changed_helper_that_is_not_selected(self):
-        """AC15 (h)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'"})
         self.write("tests/x/helper.py", "VALUE = 'working'")
         self.use_helper()
         self.assert_no_sibling()
 
     def test_pins_a_package_with_a_changed_data_file(self):
-        """AC15 (i)."""
         self.commit({"tests/x/helper/__init__.py": "VALUE = 'base'", "tests/x/helper/data.txt": "base"})
         self.write("tests/x/helper/data.txt", "working")
         self.use_helper()
         self.assert_no_sibling()
 
     def test_pins_a_folder_without_init_is_not_served(self):
-        """AC15 (j)."""
         self.commit({"tests/x/helper/inner.py": "VALUE = 'base'"})
         self.probe("tests/x/test_a.py", "from helper.inner import VALUE")
         self.assert_no_sibling()
 
     def test_pins_a_link_of_the_name_elsewhere(self):
-        """AC15 (k)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'"})
         (self.clone / "src").mkdir()
         (self.clone / "src/helper").symlink_to("../value.py")
@@ -621,7 +604,6 @@ class Command(unittest.TestCase):
         self.assert_no_sibling()
 
     def test_pins_a_nested_repository_of_the_name(self):
-        """AC15 (l)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'"})
         self.write("src/helper/file.txt", "")
         self.git("init", "-q", "src/helper")
@@ -629,13 +611,11 @@ class Command(unittest.TestCase):
         self.assert_no_sibling()
 
     def test_pins_a_name_the_interpreter_has_switches_the_folder_off(self):
-        """AC15 (m)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'", "tests/x/secrets.py": ""})
         self.use_helper(more="import secrets")
         self.assert_no_sibling()
 
     def test_pins_an_optional_import_of_a_refused_sibling(self):
-        """AC15 (n)."""
         self.commit({"tests/x/helper.py": "try:\n    import util\nexcept ImportError:\n    util = None\nVALUE = 'base'",
                      "tests/x/util.py": "X = 1"})
         self.write("tests/x/util.py", "X = 1  # a comment")
@@ -643,14 +623,12 @@ class Command(unittest.TestCase):
         self.assert_no_sibling()
 
     def test_pins_a_changed_package_is_not_served(self):
-        """AC15 (o)."""
         self.commit({"tests/x/helper/__init__.py": "VALUE = 'base'"})
         self.write("tests/x/helper/__init__.py", "VALUE = 'working'")
         self.use_helper()
         self.assert_no_sibling()
 
     def test_pins_a_package_replaced_by_a_link_is_not_served(self):
-        """AC15 (p)."""
         self.commit({"tests/x/helper/__init__.py": "VALUE = 'base'"})
         (self.clone / "tests/x/helper").rename(self.root / "moved")
         (self.clone / "tests/x/helper").symlink_to(self.root / "moved")
@@ -658,7 +636,6 @@ class Command(unittest.TestCase):
         self.assert_no_sibling()
 
     def test_a_listing_that_warns_is_inconclusive(self):
-        """AC19 (a)."""
         self.probe("tests/x/test_a.py", "pass")
         locked = self.clone / "locked"
         locked.mkdir()
@@ -667,7 +644,6 @@ class Command(unittest.TestCase):
         self.invoke(["tests/x/test_a.py"], 2, "could not open directory")
 
     def test_a_file_name_that_is_not_utf_8_changes_nothing(self):
-        """AC19 (b)."""
         self.commit({"tests/x/helper.py": "VALUE = 'base'"})
         with open(os.fsencode(self.clone) + b"/\xff", "wb"):
             pass
@@ -675,12 +651,11 @@ class Command(unittest.TestCase):
         self.assert_passes()
 
     def test_an_unexpected_error_is_exit_2(self):
-        """AC3."""
         class Unforeseen(Exception):
             pass
 
         def raising(*args):
-            raise Unforeseen("stand-in")
+            raise Unforeseen("stand-in\nsecond line")
 
         out, err = io.StringIO(), io.StringIO()
         settings = {"TMPDIR": str(self.tmp), "HOME": str(self.home)}
@@ -691,18 +666,16 @@ class Command(unittest.TestCase):
             except Unforeseen:
                 self.fail("the error escaped")
         self.assertEqual(code, 2)
-        self.assertIn("Unforeseen", err.getvalue())
+        self.assertEqual(err.getvalue(), "Exit 2: unexpected Unforeseen: stand-in; second line\n")
         self.assertEqual(list(self.tmp.iterdir()), [])
 
     def test_pins_a_module_shadowed_by_a_package_did_not_load(self):
-        """AC4."""
         self.commit({"pkg/__init__.py": ""})
         self.write("pkg.py", "")
         self.probe("passing.py", "pass")
         self.invoke(["pkg.py", "passing.py"], 2, "did not load from")
 
     def test_pins_copying_a_link_writes_nothing(self):
-        """AC5."""
         export = self.root / "export"
         export.mkdir()
         with self.assertRaises(OSError):

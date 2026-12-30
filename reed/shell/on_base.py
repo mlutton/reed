@@ -262,14 +262,19 @@ def git(clone, *args, **output):
     return subprocess.run(["git", *args], cwd=clone, env=env, check=True, **output)
 
 
+def one_line(message):
+    """A message of several lines as one, for the answer line."""
+    return "; ".join(message.strip().splitlines())
+
+
 def listed(clone, *args):
     """A NUL-separated git listing. A listing that fails or warns is an error, as it may be incomplete."""
     try:
         done = git(clone, *args, capture_output=True)
     except subprocess.CalledProcessError as error:
-        raise ValueError(os.fsdecode(error.stderr).strip() or str(error)) from error
+        raise ValueError(one_line(os.fsdecode(error.stderr)) or str(error)) from error
     if done.stderr:
-        raise ValueError(os.fsdecode(done.stderr).strip())
+        raise ValueError(one_line(os.fsdecode(done.stderr)))
     return [os.fsdecode(path) for path in done.stdout.split(b"\0") if path]
 
 
@@ -303,7 +308,7 @@ def siblings(clone, commit, paths, export):
         exported += [Path(directory, name).relative_to(export).as_posix() for name in files + links]
     mine = [path for path in working if path.startswith(folder + "/")]
     export_files, working_files = (
-        {path: content(root, path) for path in found if "__pycache__" not in path.split("/")}
+        {path: content(root, path) for path in found}
         for root, found in ((export, exported), (clone, mine))
     )
     served, others = onbase.sibling_names(folder, base, working, export_files, working_files)
@@ -373,7 +378,7 @@ def run(clone, base, paths, patterns=()):
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, KeyboardInterrupt) as error:
         answer = 2, str(error) or "interrupted"
     except Exception as error:
-        answer = 2, f"unexpected {type(error).__name__}: {error}"
+        answer = 2, f"unexpected {type(error).__name__}: {one_line(str(error))}"
     finally:
         if scratch is not None:
             try:
