@@ -8,6 +8,14 @@ dots. The command exports the base locally and overlays the named files.
 Repeat -k to select tests whose full dotted IDs match any pattern. A pattern
 without an asterisk matches as a substring.
 
+The interpreter: the tests run under the `python3` found on `PATH`. To use another
+interpreter, put its folder first on PATH.
+
+The export is made by `git archive`, which applies attribute and line-ending
+conversion (export-ignore, export-subst, ident, eol, core.autocrlf, filters; from
+the base's `.gitattributes`, the clone's or user's attribute files and git config),
+so the export can differ from the base and exit 0 or 1 can then be wrong.
+
 Search path of the child: the export root comes first. When any selected path
 is under the top-level tests/ folder, the export's tests folder is appended
 after every other entry, so sibling test packages (`from by_value import
@@ -16,9 +24,29 @@ them. It goes last so a module in tests/ cannot shadow the standard library or
 a module the export root already supplies. A selected file loads as
 `tests.by_value.test_x`; its own `from by_value import ...` loads a second
 module object under the name `by_value.*`, so a helper module is then imported
-twice, once under each name. Only the export's tests folder is added: the
-caller's PYTHONPATH and the working clone supply no helper locations.
-Selections wholly outside tests/ keep the export root alone.
+twice, once under each name. The caller's PYTHONPATH and the working clone
+supply no helper locations. Selections wholly outside tests/ keep the export
+root alone.
+
+A sibling (a module or package beside the selected files) is importable by bare
+name only when every selected file is in one folder below tests/, no module name
+in that folder is held anywhere else in the base or the working clone, and the
+sibling's file or package is the same in the base and the working clone, with
+the selected files laid over the base. So select each changed helper module; a
+changed or new sibling package cannot be served. A package needs `__init__.py`.
+A folder name the standard library or an installed package also has switches
+sibling imports off. Where the folder serves siblings, asking for one that is not
+served is exit 2, even when the test catches the error;
+where the folder serves no sibling, a test that catches the failed import can make exit 0 or 1 wrong.
+A helper that git ignores, or a compiled module, is not served and asking for it is
+not noticed, so a test that catches that failed import can make exit 0 or 1
+wrong. When every selected file
+is in one folder below tests/, an unreadable folder in the clone that git does not
+ignore makes the run exit 2.
+Every file that is not selected is the base's, one a helper reads included, and
+an unselected changed file can make exit 0 or 1 wrong. A child process of the
+tests searches no sibling folder, though a forked child keeps what its parent
+had imported; a child process that needs a sibling can make exit 0 or 1 wrong.
 
 Run trusted local code only. Tests run as the caller and are not confined.
 The limits (200000 KiB for one file, 4000000 KiB of address space, as bash `ulimit -f` and
@@ -30,9 +58,10 @@ Exit codes (the answer line goes to standard output for 0 and 1, standard error 
   0  At least one assertion failed on the base.
   1  Tests passed on the base.
   2  Inconclusive, including bad input, no runnable tests, a load or run
-     error without an assertion failure, or an interpreter, limit or cleanup
-     failure. A missing import is exit 2 because this command cannot show a
-     regression for a change that only adds modules.
+     error without an assertion failure, a sibling asked for and not served,
+     an unexpected error, or an interpreter, limit or cleanup failure. A missing
+     import is exit 2 because this command cannot show a regression for a change
+     that only adds modules.
 
 `main(argv, prog=NAME)` returns one of those codes, or 0 for `--help`, and never
 raises SystemExit; NAME is what the usage lines call the command.
@@ -59,6 +88,8 @@ MEMORY_LIMIT = 4000000 * 1024
 DRIVER = """\
 import errno
 import importlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 import sys
@@ -104,6 +135,33 @@ class Results(unittest.TextTestResult):
         super().addSubTest(test, subtest, err)
 
 
+sibling_path, served_names, other_names = json.loads(os.environ["TEST_ON_BASE_SIBLINGS"])
+refused = []
+driver_process = os.getpid()
+
+
+class Siblings:
+    @classmethod
+    def find_spec(cls, name, path=None, target=None):
+        if path is not None or name not in served_names + other_names or os.getpid() != driver_process:
+            return None
+        for finder in sys.meta_path[sys.meta_path.index(cls) + 1:]:
+            find = getattr(finder, "find_spec", None)
+            if find is not None and find(name, None) is not None:
+                return None
+        if name in other_names:
+            refused.append(name)
+            print(f"sibling not served: {name}", file=sys.__stderr__)
+            return None
+        return importlib.machinery.PathFinder.find_spec(name, [sibling_path])
+
+
+# A name the interpreter already has would be answered by it, not by the folder. Asked before the
+# tests root joins the search path: names in the trees are sibling_names' to judge.
+if served_names and not any(name in sys.modules or importlib.util.find_spec(name) is not None
+                            for name in served_names + other_names):
+    sys.meta_path.append(Siblings)
+
 tests_root = os.environ["TEST_ON_BASE_TESTS_ROOT"]
 if tests_root:
     sys.path.append(tests_root)
@@ -128,7 +186,7 @@ with redirect_stdout(sys.stderr):
     result = unittest.TextTestRunner(resultclass=Results).run(suite)
 print(json.dumps(dict(run=result.testsRun, failures=len(result.failures),
                       errors=len(result.errors), skipped=result.skipped_cases,
-                      load_errors=load_errors + len(loader.errors) + result.import_errors)))
+                      load_errors=load_errors + len(loader.errors) + result.import_errors + len(refused))))
 """
 
 
@@ -174,6 +232,7 @@ def parent_directory(root, parts, *, create=False):
 def copy_test(clone, export, path):
     *folders, name = Path(path).parts
     with parent_directory(clone, folders) as source_parent:
+        # O_NOFOLLOW covers a link swapped in after check_path read the source.
         source_fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=source_parent)
         with os.fdopen(source_fd, "rb") as source:
             if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
@@ -208,6 +267,59 @@ def git(clone, *args, **output):
     return subprocess.run(["git", *args], cwd=clone, env=env, check=True, **output)
 
 
+def one_line(message):
+    """A message of several lines as one, for the answer line."""
+    return "; ".join(message.strip().splitlines())
+
+
+def listed(clone, *args):
+    """A NUL-separated git listing. A listing that fails or warns is an error, as it may be incomplete."""
+    try:
+        done = git(clone, *args, capture_output=True)
+    except subprocess.CalledProcessError as error:
+        raise ValueError(one_line(os.fsdecode(error.stderr)) or str(error)) from error
+    if done.stderr:
+        raise ValueError(one_line(os.fsdecode(done.stderr)))
+    return [os.fsdecode(path) for path in done.stdout.split(b"\0") if path]
+
+
+def content(root, path):
+    """The bytes of a regular file reached through no link, else None."""
+    entry = root / path
+    if any(parent.is_symlink() for parent in entry.parents if parent != root and parent.is_relative_to(root)):
+        return None
+    try:
+        if not stat.S_ISREG(entry.lstat().st_mode):
+            return None
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    return entry.read_bytes()
+
+
+def walk_failed(error):
+    raise error
+
+
+def siblings(clone, commit, paths, export):
+    """The folder, the names served from it and its other module names, for the driver."""
+    folder = onbase.sibling_folder(paths)
+    if folder is None:
+        return "", [], []
+    base = listed(clone, "ls-tree", "-r", "-z", "--name-only", commit)
+    working = listed(clone, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    exported = []
+    for directory, folders, files in os.walk(export / folder, onerror=walk_failed):
+        links = [name for name in folders if os.path.islink(os.path.join(directory, name))]
+        exported += [Path(directory, name).relative_to(export).as_posix() for name in files + links]
+    mine = [path for path in working if path.startswith(folder + "/")]
+    export_files, working_files = (
+        {path: content(root, path) for path in found}
+        for root, found in ((export, exported), (clone, mine))
+    )
+    served, others = onbase.sibling_names(folder, base, working, export_files, working_files)
+    return str(export / folder), served, others
+
+
 def set_limits():
     for kind, cap in ((resource.RLIMIT_FSIZE, FILE_LIMIT), (resource.RLIMIT_AS, MEMORY_LIMIT)):
         soft, hard = resource.getrlimit(kind)
@@ -231,7 +343,8 @@ def run_export(clone, commit, paths, names, patterns, scratch):
 
     child_tmp = tempfile.mkdtemp(prefix=".test-on-base-tmp-", dir=export)
     env = dict(os.environ, PYTHONPATH=str(export), TMPDIR=child_tmp, PYTHONDONTWRITEBYTECODE="1",
-               TEST_ON_BASE_TESTS_ROOT=onbase.tests_root(paths, export))
+               TEST_ON_BASE_TESTS_ROOT=onbase.tests_root(paths, export),
+               TEST_ON_BASE_SIBLINGS=json.dumps(siblings(clone, commit, paths, export)))
     result = subprocess.run(
         ["python3", "-B", "-c", DRIVER, json.dumps(patterns), *names],
         cwd=export, env=env, stdout=subprocess.PIPE, text=True,
@@ -269,6 +382,8 @@ def run(clone, base, paths, patterns=()):
         answer = 2, message
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, KeyboardInterrupt) as error:
         answer = 2, str(error) or "interrupted"
+    except Exception as error:
+        answer = 2, f"unexpected {type(error).__name__}: {one_line(str(error))}"
     finally:
         if scratch is not None:
             try:
