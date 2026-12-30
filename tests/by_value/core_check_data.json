@@ -4,15 +4,11 @@
   "core_modules": [
     "credscan.py",
     "onbase.py",
-    "privatescan.py",
-    "quota.py"
+    "privatescan.py"
   ],
   "allowed_names": {
     "json": [
       "loads"
-    ],
-    "math": [
-      "isfinite"
     ],
     "pathlib": [
       "PurePath"
@@ -35,7 +31,6 @@
     "KeyError",
     "TypeError",
     "ValueError",
-    "abs",
     "all",
     "any",
     "bool",
