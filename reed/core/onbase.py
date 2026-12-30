@@ -25,6 +25,53 @@ def tests_root(paths, export):
     return str(export / "tests") if under else ""
 
 
+def sibling_folder(paths):
+    """The one folder below tests/ that directly holds every selected file, else None."""
+    folders = {PurePath(path).parts[:-1] for path in paths}
+    if len(folders) != 1:
+        return None
+    parts = folders.pop()
+    return "/".join(parts) if len(parts) > 1 and parts[0] == "tests" else None
+
+
+def sibling_names(folder, base_paths, working_paths, export_files, working_files):
+    """The names directly in `folder` that may be imported by bare name, and its other module names.
+
+    A module name is an entry's name less `.py`, when that is an identifier not starting `__`. Both lists
+    are empty when any name in the folder is also a component of some other path. `export_files` and
+    `working_files` map each path under the folder to its bytes, or None for what is not a regular file or
+    lies behind a link.
+    """
+    depth = len(PurePath(folder).parts)
+    inside, elsewhere = {}, set()
+    for path in (*base_paths, *working_paths):
+        parts = PurePath(path).parts
+        own = len(parts) > depth and "/".join(parts[:depth]) == folder
+        for index, part in enumerate(parts):
+            name = part.removesuffix(".py")
+            if not name.isidentifier() or name.startswith("__"):
+                continue
+            if own and index == depth:
+                inside[name] = None
+            else:
+                elsewhere.add(name)
+    if any(name in elsewhere for name in inside):
+        return [], []
+    served, others = [], []
+    for name in inside:
+        module, package = f"{folder}/{name}.py", f"{folder}/{name}"
+        same = False
+        if module in export_files or f"{package}/__init__.py" in export_files:
+            held, there = (
+                {path: data for path, data in files.items()
+                 if path in (module, package) or path.startswith(f"{package}/")}
+                for files in (export_files, working_files)
+            )
+            same = held == there and None not in held.values()
+        (served if same else others).append(name)
+    return served, others
+
+
 def path_fault(paths, kinds, *, source):
     """Report the first unsuitable component of a source or destination."""
     for index, (path, kind) in enumerate(zip(paths, kinds)):

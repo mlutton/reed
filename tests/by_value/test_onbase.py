@@ -78,6 +78,64 @@ class Core(unittest.TestCase):
             with self.subTest(folder=folder):
                 self.assertEqual(onbase.temporary_fault(folder, cache, clone), reason)
 
+    def test_the_sibling_folder(self):
+        for paths, folder in (
+            (["tests/x/test_a.py"], "tests/x"),
+            (["tests/x/test_a.py", "tests/x/test_b.py"], "tests/x"),
+            (["tests/x/y/test_a.py"], "tests/x/y"),
+            (["tests/x/test_a.py", "tests/y/test_b.py"], None),
+            (["tests/x/test_a.py", "tests/test_b.py"], None),
+            (["tests/test_a.py"], None),
+            (["checks/test_a.py"], None),
+            (["test_a.py"], None),
+            (["tests/x/test_a.py", "tests/x/y/test_b.py"], None),
+        ):
+            with self.subTest(paths=paths):
+                self.assertEqual(onbase.sibling_folder(paths), folder)
+
+    def test_the_sibling_names(self):
+        module = {"tests/x/helper.py": b"A"}
+        package = {"tests/x/pack/__init__.py": b"", "tests/x/pack/data.txt": b"d"}
+        both = {**module, **package}
+
+        def names(*, base=(), working=(), export=both, there=both):
+            listed = [*both, *base], [*both, *working]
+            served, others = onbase.sibling_names("tests/x", *listed, export, there)
+            return sorted(served), sorted(others)
+
+        self.assertEqual(names(), (["helper", "pack"], []))
+        # Only in the selected files laid over the export.
+        self.assertEqual(
+            onbase.sibling_names("tests/x", [], ["tests/x/helper.py"], module, module), (["helper"], []))
+        flat = {"tests/x/pack/inner.py": b""}
+        self.assertEqual(onbase.sibling_names("tests/x", list(flat), list(flat), flat, flat), ([], ["pack"]))
+        for label, export, there, served, others in (
+            ("bytes differ", both, {**both, "tests/x/helper.py": b"B"}, ["pack"], ["helper"]),
+            ("package data differs", both, {**both, "tests/x/pack/data.txt": b"e"}, ["helper"], ["pack"]),
+            ("extra working file", both, {**both, "tests/x/pack/new.py": b""}, ["helper"], ["pack"]),
+            ("content is None", {**both, "tests/x/helper.py": None}, {**both, "tests/x/helper.py": None},
+             ["pack"], ["helper"]),
+            ("link at the package", both, {**both, "tests/x/pack": None}, ["helper"], ["pack"]),
+        ):
+            with self.subTest(label):
+                self.assertEqual(names(export=export, there=there), (served, others))
+        for label, held in (
+            ("a module elsewhere", {"base": ["src/helper.py"], "working": ["src/helper.py"]}),
+            ("only in the working list", {"working": ["src/helper.py"]}),
+            ("only as a folder", {"base": ["helper/thing.txt"]}),
+            ("a bare component", {"base": ["src/helper"]}),
+            ("a trailing slash", {"working": ["src/helper/"]}),
+            ("a subfolder", {"base": ["tests/x/sub/helper.py"]}),
+        ):
+            with self.subTest(label):
+                self.assertEqual(names(**held), ([], []))
+        for label, held in (
+            ("not an identifier", {"base": ["tests/x/a-b", "src/a-b"]}),
+            ("init files", {"base": ["tests/x/__init__.py", "src/__init__.py", "src/sub/__init__.py"]}),
+        ):
+            with self.subTest(label):
+                self.assertEqual(names(**held), (["helper", "pack"], []))
+
 
 if __name__ == "__main__":
     unittest.main()
