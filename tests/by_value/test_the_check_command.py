@@ -16,18 +16,32 @@ import testenv
 ROOT = Path(__file__).resolve().parents[2]
 MINE = "%d.%d" % sys.version_info[:2]
 CORE = "test_the_core_has_no_effects.py"
-PASSING = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        pass\n"
+PASSING = '"""A test module."""\n' + "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        pass\n"
 FAILING = PASSING.replace("pass\n", "self.fail('planted')\n")
 
 
 class CheckCommand(unittest.TestCase):
     def setUp(self):
+        self.shared = ("ruff-shared.toml", "shared/check_lint.py")
+        for name in self.shared:
+            self.assertTrue((ROOT / name).is_file())
+        caller = testenv.env()
+        ruff = caller.get("RUFF", shutil.which("ruff"))
+        self.assertTrue(ruff and Path(ruff).is_file(), "install the pinned Ruff or set RUFF")
+        self.env = {"PATH": caller["PATH"], "RUFF": str(Path(ruff).absolute())}
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.copy = Path(tmp.name) / "copy"
         self.tests = self.copy / "tests" / "by_value"
         self.tests.mkdir(parents=True)
         shutil.copytree(ROOT / "checks", self.copy / "checks")
+        for name in self.shared:
+            target = self.copy / name
+            target.parent.mkdir(exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
+        done = subprocess.run(["git", "init", "-q", "--template="], cwd=self.copy, env=self.env,
+                              capture_output=True, text=True, timeout=20)
+        self.assertEqual(done.returncode, 0, done.stderr)
         (self.tests / "__init__.py").write_text("")
         (self.tests / CORE).write_text(PASSING)
         # The running Python need not be one the repository lists.
@@ -36,8 +50,10 @@ class CheckCommand(unittest.TestCase):
     def list_versions(self, *versions):
         (self.copy / "checks" / "python-versions").write_text("".join(v + "\n" for v in versions))
 
-    def run_check(self, *args, one_python=False):
-        env = {"PATH": testenv.env()["PATH"], "PYTHON": sys.executable}
+    def run_check(self, *args, one_python=False, ruff=None):
+        env = self.env | {"PYTHON": sys.executable}
+        if ruff is not None:
+            env["RUFF"] = ruff
         if one_python:
             env["REED_CHECK_ONE_PYTHON"] = "1"
         return subprocess.run(
@@ -49,8 +65,24 @@ class CheckCommand(unittest.TestCase):
         self.assertEqual(done.returncode, code, done.stdout)
         self.assertIn(text, done.stdout)
 
-    def test_both_stages_pass(self):
-        self.assert_ends(self.run_check(), 0, "core: passed\ntests: passed\ncheck: passed\n")
+    def test_all_stages_pass(self):
+        self.assert_ends(self.run_check(), 0, "lint: passed\ncore: passed\ntests: passed\ncheck: passed\n")
+
+    def test_a_lint_break_fails_the_lint_stage(self):
+        (self.tests / "test_other.py").write_text(
+            '"""A planted lint break."""\nimport subprocess\nsubprocess.run("echo", shell=True)\n'
+        )
+        done = self.run_check()
+        self.assert_ends(done, 1, "check: failed: lint")
+        self.assertIn("lint: failed", done.stdout)
+        self.assertNotIn("core: passed", done.stdout)
+
+    def test_missing_ruff_is_a_could_not_run(self):
+        done = self.run_check(ruff="./missing-ruff")
+        self.assert_ends(done, 2, "check: could not run: lint:")
+        self.assertEqual(len(done.stdout.splitlines()), 1)
+        self.assertIn("missing-ruff", done.stdout)
+        self.assertNotIn("core: passed", done.stdout)
 
     def test_a_failing_core_check_fails_the_core_stage(self):
         (self.tests / CORE).write_text(FAILING)
