@@ -13,19 +13,25 @@ With --write, record current counts without judging them against the base.
 If Ruff finds syntax errors, print each location, exit 1 and leave the list intact.
 """
 
-import io
-import json
-import os
-import re
-import shutil
-import stat
-import subprocess
 import sys
-import tempfile
-import tomllib
-from collections import Counter
-from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+
+# An import that fails must refuse too: exit 1 would say that lint found a problem.
+try:
+    import io
+    import json
+    import os
+    import re
+    import shutil
+    import stat
+    import subprocess
+    import tempfile
+    import tomllib
+    from collections import Counter
+    from dataclasses import dataclass
+    from pathlib import Path, PurePosixPath
+except BaseException as error:
+    print(f"ruff: could not run: cannot import a module the check needs ({type(error).__name__})", file=sys.stderr)
+    sys.exit(2)
 
 SHARED = "ruff-shared.toml"
 LOCAL = "ruff.toml"
@@ -65,7 +71,7 @@ def read_list(source):
         line = line.removesuffix("\r")
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        match = re.fullmatch(r"([0-9]+)[ \t]+([A-Z]+[0-9]+)[ \t](.+)", line)
+        match = re.fullmatch(r"([0-9]{1,9})[ \t]+([A-Z]+[0-9]+)[ \t](.+)", line)
         if match:
             count, code, path = match.groups()
             key = path, code
@@ -216,6 +222,13 @@ def base_blobs(records):
     return blobs
 
 
+def as_text(raw, name):
+    try:
+        return raw.decode("utf-8")
+    except UnicodeError:
+        raise Refusal(f"cannot read {name} as UTF-8") from None
+
+
 def python_files(root, paths, *, base=False):
     selected = set()
     for name in paths:
@@ -252,7 +265,7 @@ def lint(root, paths, ruff, env, settings):
                 "--no-cache", "--no-fix", "--no-fix-only", "--"]
         done = subprocess.run(args + [f"./{name}" for name in sorted(paths)],
                               cwd=root, env=env, capture_output=True)
-        check_ruff_run(done.returncode, done.stderr.decode("utf-8"))
+        check_ruff_run(done.returncode, done.stderr.decode("utf-8", "replace"))
         runs.append(read_findings(done.stdout, str(root), paths, done.returncode))
     return merge_findings(*runs)
 
@@ -316,7 +329,7 @@ def run(write):
         if (root / LOCAL).is_symlink():
             raise Refusal(f"cannot read {LOCAL}: it is a link with no target") from None
     else:
-        check_local(local.decode("utf-8"))
+        check_local(as_text(local, LOCAL))
         settings[LOCAL] = local
     files = python_files(root, nul_fields(git(root, git_env, "the work tree file list",
                                              "ls-files", "-z", "--cached", "--others", "--exclude-standard")))
@@ -331,7 +344,7 @@ def run(write):
         print(output)
         return code
     try:
-        source = listing.read_bytes().decode("utf-8")
+        source = as_text(listing.read_bytes(), LIST)
     except FileNotFoundError:
         source = ""
     listed = read_list(source)

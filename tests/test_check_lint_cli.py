@@ -215,12 +215,31 @@ class LintCommand(unittest.TestCase):
             ("1 invalid-syntax clean.py\n", "line 1"),
             ("0 D100 clean.py\n", "line 1"),
             ("bad\n", "line 1"),
+            ("9" * 5000 + " D100 clean.py\n", "line 1"),
             ("1 D100 clean.py\n1 D100 clean.py\n", "line 2"),
             ("1 D100 clean.py\n", "merge base"),
         ):
             with self.subTest(line=line):
                 self.put(LIST, line)
                 self.assertIn(reason, self.answer(2).stderr)
+
+    def test_a_file_that_is_not_utf8_is_named_in_the_refusal(self):
+        for name in (LIST, LOCAL):
+            with self.subTest(name=name):
+                (self.repo / name).write_bytes(b"\xff\n")
+                self.assertIn(name, self.answer(2).stderr)
+                (self.repo / name).unlink()
+
+    def test_ruff_is_found_on_path(self):
+        folder = self.outside / "bin"
+        folder.mkdir()
+        (folder / "ruff").symlink_to(self.env.pop("RUFF"))
+        self.env["PATH"] = str(folder) + os.pathsep + self.env["PATH"]
+        self.assertEqual(self.answer(0).stdout, "ruff: passed: 1 files, 0 listed breaks\n")
+
+    def test_a_module_that_fails_to_import_refuses(self):
+        (self.outside / "tomllib.py").write_text("raise ImportError('planted')\n")
+        self.assertIn("ImportError", self.answer(2, env={"PYTHONPATH": str(self.outside)}).stderr)
 
     def test_settings_and_tool_refusals(self):
         shared = self.repo / SHARED
