@@ -134,6 +134,18 @@ class Decisions(unittest.TestCase):
              (1, "ruff: x.py:1:1: invalid-syntax Invalid", None)),
         ])
 
+    def test_base_tree_entries(self):
+        refuse = self.lint["Refusal"]
+        self.check_table("base_blobs", [
+            (([],), []),
+            ((["100644 blob a1\ta.py", "100755 blob b2\tdir/run me"],), [("a.py", "a1"), ("dir/run me", "b2")]),
+            ((["120000 blob c3\tlink.py", "160000 commit d4\tnested"],), []),
+            ((["100644 blob e5\truff.toml", "100644 blob f6\truff-shared.toml"],), []),
+            ((["100644 blob a1\t../out.py"],), refuse),
+            ((["040000 tree a1\tdir"],), refuse),
+            ((["100644 blob a1"],), refuse),
+        ])
+
     def test_local_settings_git_renames_and_ruff_status(self):
         refuse = self.lint["Refusal"]
         self.check_table("check_local", [

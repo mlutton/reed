@@ -143,6 +143,12 @@ class LintCommand(unittest.TestCase):
                 for code in ("D100", "S602", "S604", "S605"):
                     self.assertIn(f": {code} ", output)
 
+    def test_modules_of_a_private_package_get_no_missing_docstring_finding(self):
+        """Pins the gap the README states; Ruff decides it."""
+        self.put("_pkg/__init__.py", CLEAN)
+        self.put("_pkg/mod.py", BREAK)
+        self.assertEqual(self.answer(0).stdout, "ruff: passed: 3 files, 0 listed breaks\n")
+
     def test_local_ban_and_fix_options(self):
         self.put("clean.py", CLEAN + "import math\n")
         for option in ("", "fix = true\n", "fix-only = true\n"):
@@ -224,6 +230,9 @@ class LintCommand(unittest.TestCase):
         self.put(SHARED, source.replace("==0.14.10", "==0.0.0"))
         self.assertIn("0.0.0", self.answer(2).stderr)
         self.put(SHARED, source)
+        (self.repo / LOCAL).symlink_to("gone.toml")
+        self.assertIn(LOCAL, self.answer(2).stderr)
+        (self.repo / LOCAL).unlink()
         self.put(LOCAL, "[lint]\n")
         self.assertIn("extend", self.answer(2).stderr)
         self.put(LOCAL, EXTEND + "unknown-setting = true\n")

@@ -197,6 +197,25 @@ def git(folder, env, purpose, *args, data=None):
     return done.stdout
 
 
+def base_blobs(records):
+    """The files to export from a base tree's records, as (path, object id) pairs."""
+    blobs = []
+    for record in records:
+        metadata, tab, name = record.partition("\t")
+        fields = metadata.split()
+        if not tab or len(fields) != 3 or not relative_path(name):
+            raise Refusal("cannot read a record of the base tree")
+        mode, kind, oid = fields
+        # Links and nested repositories are not linted; the settings come from the work tree.
+        if (mode, kind) in (("120000", "blob"), ("160000", "commit")):
+            continue
+        if (mode, kind) not in (("100644", "blob"), ("100755", "blob")):
+            raise Refusal("cannot establish the kind of an entry in the base tree")
+        if name not in (SHARED, LOCAL):
+            blobs.append((name, oid))
+    return blobs
+
+
 def python_files(root, paths, *, base=False):
     selected = set()
     for name in paths:
@@ -240,15 +259,7 @@ def lint(root, paths, ruff, env, settings):
 
 def export_base(root, env, revision, target):
     # Read blobs directly so archive attributes and checkout filters cannot change the base.
-    records = nul_fields(git(root, env, "the base tree", "ls-tree", "-rz", revision))
-    blobs = []
-    for record in records:
-        metadata, name = record.split("\t", 1)
-        mode, kind, oid = metadata.split()
-        if kind == "blob" and mode in ("100644", "100755") and name not in (SHARED, LOCAL):
-            if not relative_path(name):
-                raise Refusal("cannot establish a repository-relative path in the base tree")
-            blobs.append((name, oid))
+    blobs = base_blobs(nul_fields(git(root, env, "the base tree", "ls-tree", "-rz", revision)))
     if not blobs:
         return []
     request = "".join(f"{oid}\n" for _, oid in blobs).encode("ascii")
@@ -302,7 +313,8 @@ def run(write):
     try:
         local = (root / LOCAL).read_bytes()
     except FileNotFoundError:
-        pass
+        if (root / LOCAL).is_symlink():
+            raise Refusal(f"cannot read {LOCAL}: it is a link with no target") from None
     else:
         check_local(local.decode("utf-8"))
         settings[LOCAL] = local
@@ -339,7 +351,8 @@ def main(args):
     try:
         return run(bool(args))
     except BaseException as error:
-        reason = str(error) if isinstance(error, (Refusal, OSError, UnicodeError)) else type(error).__name__
+        reason = str(error) if isinstance(error, (Refusal, OSError, UnicodeError)) else (
+            f"cannot establish a result after an internal {type(error).__name__}")
         print(f"ruff: could not run: {' '.join(reason.splitlines())}", file=sys.stderr)
         return 2
 
