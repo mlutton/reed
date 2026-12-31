@@ -302,6 +302,83 @@ class LintCommand(unittest.TestCase):
     def test_unknown_argument(self):
         self.assertIn("usage:", self.answer(3, "--unknown").stderr)
 
+    def test_skip_folders_for_shared_rules(self):
+        self.put("data/missing.py", BREAK)
+        self.put("a/b/calls.py", SHELL)
+        args = ("--skip", "data/", "--skip", "a/b/")
+        self.assertEqual(self.answer(0, *args, cwd=self.repo / "data").stdout,
+                         "ruff: passed: 1 files, 0 listed breaks\n")
+        self.put("database.py", BREAK)
+        self.put("a/bc/calls.py", SHELL)
+        output = self.answer(1, *args).stdout.splitlines()
+        self.assertEqual(len(output), 2, output)
+        self.assertRegex(output[0], r"^ruff: a/bc/calls\.py:3:\d+: S602 ")
+        self.assertRegex(output[1], r"^ruff: database\.py:1:1: D100 ")
+
+    def test_skip_is_literal(self):
+        self.put("*/missing.py", BREAK)
+        self.put("data/missing.py", BREAK)
+        output = self.answer(1, "--skip", "*/", "--skip", "missing/").stdout.splitlines()
+        self.assertEqual(len(output), 1, output)
+        self.assertRegex(output[0], r"^ruff: data/missing\.py:1:1: D100 ")
+
+    def test_skip_is_case_sensitive_when_git_ignores_case(self):
+        self.git("config", "core.ignorecase", "true")
+        self.put("DATA/missing.py", BREAK)
+        output = self.answer(1, "--skip", "data/").stdout.splitlines()
+        self.assertEqual(len(output), 1, output)
+        self.assertRegex(output[0], r"^ruff: DATA/missing\.py:1:1: D100 ")
+
+    def test_skip_leaves_a_stale_known_break(self):
+        self.put("data/old.py", BREAK)
+        self.base()
+        self.put(LIST, "1 D100 data/old.py\n")
+        self.assertIn("ruff: data/old.py D100: the list says 1, the file has 0\n",
+                      self.answer(1, "--skip", "data/").stdout)
+
+    def test_skipped_base_file_contributes_no_breaks_after_a_rename(self):
+        self.put("data/old.py", BREAK)
+        self.put("data/base_only.py", "value = 2\n")
+        self.base()
+        self.git("mv", "data/old.py", "old.py")
+        (self.repo / "data/base_only.py").unlink()
+        # A skipped blob need not be available to export.
+        blob = self.git("rev-parse", "HEAD:data/base_only.py")
+        (self.repo / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+        self.put(LIST, "1 D100 old.py\n")
+        self.assertEqual(self.answer(1, "--skip", "data/").stdout,
+                         "ruff: old.py D100: listed 1, the base has 0\n")
+
+    def test_write_with_skip_records_only_linted_files(self):
+        self.put("data/missing.py", BREAK)
+        self.put("outside.py", BREAK)
+        self.put(LIST, "1 D100 data/missing.py\n")
+        self.assertEqual(self.answer(0, "--skip", "data/", "--write", writes=True).stdout,
+                         "ruff: wrote 1 listed breaks to ruff-known-breaks.txt\n")
+        self.assertEqual((self.repo / LIST).read_text(),
+                         "# Known lint breaks by count, rule and repository-relative path.\n"
+                         "1 D100 outside.py\n")
+
+    def test_refused_skip_leaves_the_list_unchanged(self):
+        self.put("outside.py", BREAK)
+        self.put(LIST, "# keep this\n")
+        self.assertIn("--skip FOLDER", self.answer(3, "--write", "--skip", "../data/").stderr)
+
+    def test_skipped_unreadable_and_undecodable_files(self):
+        self.put("outside.py", BREAK)
+        self.put(LIST, "1 D100 outside.py\n")
+        self.base()
+        self.put("data/unreadable.py", BREAK).chmod(0)
+        self.put("data/bad.py", "").write_bytes(b"\xff\n")
+        self.assertEqual(self.answer(0, "--skip", "data/").stdout,
+                         "ruff: passed: 2 files, 1 listed breaks\n")
+
+    def test_every_python_file_skipped(self):
+        (self.repo / "clean.py").unlink()
+        self.put("data/clean.py", CLEAN)
+        self.assertIn("Python files in the Git work tree outside the skipped folders",
+                      self.answer(2, "--skip", "data/").stderr)
+
     def test_noqa_exceptions(self):
         self.put("line.py", SHELL.replace("shell=True)", "shell=True)  # noqa: S602"))
         self.put("ruff.py", "# ruff: noqa\n" + SHELL)

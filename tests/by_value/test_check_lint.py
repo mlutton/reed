@@ -47,6 +47,41 @@ class Decisions(unittest.TestCase):
             (("script", b"python\n"), False), (("script", b"#!/bin/sh\n"), False),
         ])
 
+    def test_read_args(self):
+        self.assertTrue(callable(self.lint.get("read_args")))
+        refuse = self.lint["Refusal"]
+        self.check_table("read_args", [
+            (([],), (False, ())),
+            ((["--write"],), (True, ())),
+            ((["--skip", "data/", "--skip", "a/b/"],), (False, ("data/", "a/b/"))),
+            ((["--skip", "missing/", "--write", "--skip", "*/"],), (True, ("missing/", "*/"))),
+            ((["--skip", "data"],), refuse),
+            ((["--skip", "/data/"],), refuse),
+            ((["--skip", "/"],), refuse),
+            ((["--skip", "a//b/"],), refuse),
+            ((["--skip", "a//"],), refuse),
+            ((["--skip", "a/./b/"],), refuse),
+            ((["--skip", "a/../b/"],), refuse),
+            ((["--skip", " data/"],), refuse),
+            ((["--skip", "data/ "],), refuse),
+            ((["--skip"],), refuse),
+            ((["--skip", "--write"],), refuse),
+            ((["--write", "--write"],), refuse),
+            ((["--unknown"],), refuse),
+        ])
+
+    def test_linted(self):
+        self.assertTrue(callable(self.lint.get("linted")))
+        paths = ["data/script", "database.py", "a/b/x.pyi", "a/bc/y.py", "*/z.py"]
+        self.check_table("linted", [
+            ((paths, ()), paths),
+            ((paths, ("data/", "a/b/")), ["database.py", "a/bc/y.py", "*/z.py"]),
+            ((paths, ("missing/",)), paths),
+            ((paths, ("*/",)), paths[:-1]),
+            ((["data"], ("data/",)), ["data"]),
+            ((["data/x.py", "data/y.py"], ("data/",)), []),
+        ])
+
     def test_list_records(self):
         refuse = self.lint["Refusal"]
         entries = {("dir/file name.py", "D100"): 2, ("z.py", "S602"): 1}
