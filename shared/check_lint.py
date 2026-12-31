@@ -2,6 +2,7 @@
 
 Copy this file byte for byte. Keep repository rules and known breaks at the Git
 root. Run with Python 3.11 or later as python3 <path> [--write] [--skip FOLDER]...
+The sibling check_bool_numbers.py calls this file's functions.
 
 Exit codes:
     0  The check completed successfully.
@@ -341,15 +342,33 @@ def replace_list(listing, source):
         pending.replace(listing)
 
 
+def git_environment():
+    return {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+
+
+def work_tree_root(start, git_env):
+    return Path(os.fsdecode(git(start, git_env, "a work tree root", "rev-parse", "--show-toplevel").removesuffix(b"\n"))).resolve()
+
+
+def work_tree_files(root, git_env, folders):
+    paths = nul_fields(git(root, git_env, "the work tree file list",
+                           "ls-files", "-z", "--cached", "--others", "--exclude-standard"))
+    files = python_files(root, linted(paths, folders))
+    if not files:
+        where = " outside the skipped folders" if folders else ""
+        raise Refusal(f"cannot find any Python files in the Git work tree{where}")
+    return files
+
+
 def run(write, folders):
-    git_env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    git_env = git_environment()
     ruff_env = {key: value for key, value in os.environ.items() if not key.startswith("RUFF_")}
     start = Path.cwd()
     ruff = os.environ["RUFF"] if "RUFF" in os.environ else shutil.which("ruff")
     if not ruff:
         raise Refusal("cannot find Ruff via RUFF or PATH")
     ruff = str(start / ruff)
-    root = Path(os.fsdecode(git(start, git_env, "a work tree root", "rev-parse", "--show-toplevel").removesuffix(b"\n"))).resolve()
+    root = work_tree_root(start, git_env)
     settings = {SHARED: (root / SHARED).read_bytes()}
     try:
         local = (root / LOCAL).read_bytes()
@@ -359,12 +378,7 @@ def run(write, folders):
     else:
         check_local(as_text(local, LOCAL))
         settings[LOCAL] = local
-    paths = nul_fields(git(root, git_env, "the work tree file list",
-                           "ls-files", "-z", "--cached", "--others", "--exclude-standard"))
-    files = python_files(root, linted(paths, folders))
-    if not files:
-        where = " outside the skipped folders" if folders else ""
-        raise Refusal(f"cannot find any Python files in the Git work tree{where}")
+    files = work_tree_files(root, git_env, folders)
     findings = lint(root, files, ruff, ruff_env, settings)
     listing = root / LIST
     if write:
