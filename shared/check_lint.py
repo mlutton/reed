@@ -1,7 +1,7 @@
 """Check the Git work tree with Ruff and compare findings with its known breaks.
 
 Copy this file byte for byte. Keep repository rules and known breaks at the Git
-root. Run with Python 3.11 or later as python3 <path> [--write].
+root. Run with Python 3.11 or later as python3 <path> [--write] [--skip FOLDER]...
 
 Exit codes:
     0  The check completed successfully.
@@ -11,6 +11,8 @@ Exit codes:
 
 With --write, record current counts without judging them against the base.
 If Ruff finds syntax errors, print each location, exit 1 and leave the list intact.
+Repeat --skip FOLDER to omit literal repository-relative folder prefixes ending
+in / from both trees, including with --write. A skipped folder is checked by no rule.
 """
 
 import sys
@@ -63,6 +65,27 @@ def relative_path(path):
     parsed = PurePosixPath(path)
     return bool(parsed.parts and not parsed.is_absolute() and ".." not in parsed.parts
                 and parsed.as_posix() == path and "\0" not in path)
+
+
+def read_args(args):
+    write = False
+    folders = []
+    remaining = iter(args)
+    for arg in remaining:
+        if arg == "--write" and not write:
+            write = True
+        elif arg == "--skip":
+            folder = next(remaining, "")
+            if folder != folder.strip() or not folder.endswith("/") or not relative_path(folder[:-1]):
+                raise Refusal("--skip needs a repository-relative folder ending in / with canonical path segments")
+            folders.append(folder)
+        else:
+            raise Refusal("the arguments are unsupported")
+    return write, tuple(folders)
+
+
+def linted(paths, folders):
+    return [path for path in paths if not path.startswith(folders)]
 
 
 def read_list(source):
@@ -270,14 +293,16 @@ def lint(root, paths, ruff, env, settings):
     return merge_findings(*runs)
 
 
-def export_base(root, env, revision, target):
+def export_base(root, env, revision, target, folders):
     # Read blobs directly so archive attributes and checkout filters cannot change the base.
-    blobs = base_blobs(nul_fields(git(root, env, "the base tree", "ls-tree", "-rz", revision)))
-    if not blobs:
+    blobs = dict(base_blobs(nul_fields(git(root, env, "the base tree", "ls-tree", "-rz", revision))))
+    paths = linted(blobs, folders)
+    if not paths:
         return []
-    request = "".join(f"{oid}\n" for _, oid in blobs).encode("ascii")
+    request = "".join(f"{blobs[name]}\n" for name in paths).encode("ascii")
     contents = io.BytesIO(git(root, env, "the base file contents", "cat-file", "--batch", data=request))
-    for name, oid in blobs:
+    for name in paths:
+        oid = blobs[name]
         header = contents.readline().split()
         if len(header) != 3 or header[:2] != [oid.encode("ascii"), b"blob"]:
             raise Refusal("cannot establish the contents of a base blob")
@@ -288,15 +313,18 @@ def export_base(root, env, revision, target):
         path = target / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
-    return [name for name, _ in blobs]
+    return paths
 
 
-def base_counts(root, git_env, ruff, ruff_env, settings):
+def base_counts(root, git_env, ruff, ruff_env, settings, folders):
     revision = git(root, git_env, "a merge base with origin/main", "merge-base", "HEAD", "origin/main").strip().decode("ascii")
-    renames = read_renames(git(root, git_env, "renames from the base", "diff", "--name-status", "-z", "-M", revision, "--"))
+    # Rename detection reads candidate files to compare them, so it is told to leave skipped folders out.
+    exclusions = [f":(top,exclude,literal){folder}" for folder in folders]
+    renames = read_renames(git(root, git_env, "renames from the base", "diff", "--name-status", "-z", "-M",
+                               revision, "--", *exclusions))
     with tempfile.TemporaryDirectory() as folder:
         target = Path(folder).resolve()
-        paths = export_base(root, git_env, revision, target)
+        paths = export_base(root, git_env, revision, target, folders)
         for config, raw in settings.items():
             (target / config).write_bytes(raw)
         found = lint(target, python_files(target, paths + list(settings), base=True),
@@ -313,7 +341,7 @@ def replace_list(listing, source):
         pending.replace(listing)
 
 
-def run(write):
+def run(write, folders):
     git_env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     ruff_env = {key: value for key, value in os.environ.items() if not key.startswith("RUFF_")}
     start = Path.cwd()
@@ -331,8 +359,9 @@ def run(write):
     else:
         check_local(as_text(local, LOCAL))
         settings[LOCAL] = local
-    files = python_files(root, nul_fields(git(root, git_env, "the work tree file list",
-                                             "ls-files", "-z", "--cached", "--others", "--exclude-standard")))
+    paths = nul_fields(git(root, git_env, "the work tree file list",
+                           "ls-files", "-z", "--cached", "--others", "--exclude-standard"))
+    files = python_files(root, linted(paths, folders))
     if not files:
         raise Refusal("cannot find any Python files in the Git work tree")
     findings = lint(root, files, ruff, ruff_env, settings)
@@ -348,7 +377,7 @@ def run(write):
     except FileNotFoundError:
         source = ""
     listed = read_list(source)
-    before, renames = base_counts(root, git_env, ruff, ruff_env, settings) if listed else ({}, {})
+    before, renames = base_counts(root, git_env, ruff, ruff_env, settings, folders) if listed else ({}, {})
     lines = problems(findings, listed, before, renames)
     if lines:
         print(*lines, sep="\n")
@@ -358,11 +387,14 @@ def run(write):
 
 
 def main(args):
-    if args not in ([], ["--write"]):
-        print("ruff: usage: python3 <path> [--write]; lint was not run because the arguments are unsupported", file=sys.stderr)
+    try:
+        write, folders = read_args(args)
+    except Refusal as error:
+        print(f"ruff: usage: python3 <path> [--write] [--skip FOLDER]...; lint was not run because {error}",
+              file=sys.stderr)
         return 3
     try:
-        return run(bool(args))
+        return run(write, folders)
     except BaseException as error:
         reason = str(error) if isinstance(error, (Refusal, OSError, UnicodeError)) else (
             f"cannot establish a result after an internal {type(error).__name__}")
