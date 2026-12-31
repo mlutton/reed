@@ -4,7 +4,7 @@ Reed holds coding standards that several repositories share, and small tools tha
 
 ## What belongs here
 
-Reed holds the rules every repository is held to and the checkers that enforce them: the shared coding standards, the shared core check, the scan for text bound for somewhere public, and the command that shows a new test fails without its change.
+Reed holds the rules every repository is held to and the checkers that enforce them: the shared coding standards, the shared core check, the shared lint check, the scan for text bound for somewhere public, and the command that shows a new test fails without its change.
 
 Before adding something, ask: does it check a repository, or its text, against the rules? If it does not, it belongs with whatever owns that job. That more than one repository would use it is not, by itself, a reason to put it here.
 
@@ -35,16 +35,26 @@ A repository connects it with one thing: a pinned commit of Reed, so that the co
 
 - `CODING_STANDARDS_SHARED.md`: the shared coding standards.
 - `shared/test_the_core_has_no_effects.py`: a check that a repository's core folder is free of effects. Its docstring says what it allows and what data file it needs beside it.
+- `ruff-shared.toml` pins the Ruff version and selects the shared lint rules.
+- `shared/check_lint.py` runs Ruff and checks the repository's known breaks.
 
-Reed is the source of the two shared files. A change to either is made in Reed by pull request. A change to the check changes its tests in the same pull request.
+Make changes to shared files in Reed by pull request. Update a check's tests in the same pull request.
 
 ## Interface
 
-Each repository that uses the two shared files commits its own byte-for-byte copy, so it stays at the version it copied. Nothing in Reed copies them out.
+Each repository commits its own byte-for-byte copies of the shared files it uses, so it stays at the version it copied. Nothing in Reed copies them out.
+
+## Python lint
+
+Install Ruff as a development tool with `python3 -m pip install -r requirements-dev.txt`. The check uses the program at `RUFF` (a relative path is resolved from the starting directory), or finds `ruff` on `PATH`. Run `python3 shared/check_lint.py` at the Git root. From a subfolder, use the path to the copied script relative to that folder or its absolute path. The check refuses when it cannot establish the result.
+
+A repository can add rules and banned APIs in a root `ruff.toml` beginning with `extend = "ruff-shared.toml"`. The check runs the shared settings separately, so local settings cannot suppress D100, S602, S604 or S605 findings from that run. A repository can ignore its own TID251 bans because only the local run sees those bans. Ruff honors line-level `# noqa` and file-level `# ruff: noqa` and `# flake8: noqa`. Review those exceptions in the diff. Ruff omits D100 for `.pyi`, `__init__.py` and single-underscore names such as `_name.py`, and for modules inside a package whose folder name starts with an underscore. It still reports D100 for `__main__.py`.
+
+The repository owns `ruff-known-breaks.txt`. Each line is `<count> <CODE> <path>`, with the repository-relative path taking the rest of the line. Blank lines and lines beginning with `#` are ignored. A missing list is empty. Run the script with `--write` to record current counts, then run it without arguments to check them. A listed count must match the current count and cannot exceed the count at the merge base with `origin/main`, measured with the current settings. For a rename Git detects, the base count comes from the old path. Syntax errors always fail. A hosted job for a repository with a nonempty list needs full history and `origin/main` available locally. With actions/checkout, set `fetch-depth: 0`.
 
 ## Tests
 
-`./checks/all.sh` runs every check: first the shared core check on `reed/core`, then all the tests. The hosted job runs the same file. The Python versions are listed in `checks/python-versions`.
+`./checks/all.sh` runs every check: lint once, then the shared core check on `reed/core`, then all the tests. The hosted job runs the same file. The Python versions are listed in `checks/python-versions`.
 
 ## Commit hooks
 
