@@ -363,7 +363,8 @@ def run(write, folders):
                            "ls-files", "-z", "--cached", "--others", "--exclude-standard"))
     files = python_files(root, linted(paths, folders))
     if not files:
-        raise Refusal("cannot find any Python files in the Git work tree")
+        where = " outside the skipped folders" if folders else ""
+        raise Refusal(f"cannot find any Python files in the Git work tree{where}")
     findings = lint(root, files, ruff, ruff_env, settings)
     listing = root / LIST
     if write:

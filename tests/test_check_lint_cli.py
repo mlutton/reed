@@ -365,15 +365,19 @@ class LintCommand(unittest.TestCase):
         self.assertIn("--skip FOLDER", self.answer(3, "--write", "--skip", "../data/").stderr)
 
     def test_skipped_unreadable_and_undecodable_files(self):
+        self.put("outside.py", BREAK)
+        self.put(LIST, "1 D100 outside.py\n")
+        self.base()
         self.put("data/unreadable.py", BREAK).chmod(0)
         self.put("data/bad.py", "").write_bytes(b"\xff\n")
         self.assertEqual(self.answer(0, "--skip", "data/").stdout,
-                         "ruff: passed: 1 files, 0 listed breaks\n")
+                         "ruff: passed: 2 files, 1 listed breaks\n")
 
     def test_every_python_file_skipped(self):
         (self.repo / "clean.py").unlink()
         self.put("data/clean.py", CLEAN)
-        self.assertIn("Python files", self.answer(2, "--skip", "data/").stderr)
+        self.assertIn("Python files in the Git work tree outside the skipped folders",
+                      self.answer(2, "--skip", "data/").stderr)
 
     def test_noqa_exceptions(self):
         self.put("line.py", SHELL.replace("shell=True)", "shell=True)  # noqa: S602"))
