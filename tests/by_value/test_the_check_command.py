@@ -22,7 +22,7 @@ FAILING = PASSING.replace("pass\n", "self.fail('planted')\n")
 
 class CheckCommand(unittest.TestCase):
     def setUp(self):
-        self.shared = ("ruff-shared.toml", "shared/check_lint.py")
+        self.shared = ("ruff-shared.toml", "shared/check_lint.py", "shared/check_bool_numbers.py")
         for name in self.shared:
             self.assertTrue((ROOT / name).is_file())
         caller = testenv.env()
@@ -66,7 +66,21 @@ class CheckCommand(unittest.TestCase):
         self.assertIn(text, done.stdout)
 
     def test_all_stages_pass(self):
-        self.assert_ends(self.run_check(), 0, "lint: passed\ncore: passed\ntests: passed\ncheck: passed\n")
+        self.assert_ends(self.run_check(), 0, "lint: passed\nbools: passed\ncore: passed\ntests: passed\ncheck: passed\n")
+
+    def test_a_whole_number_break_fails_the_bools_stage(self):
+        (self.tests / "test_other.py").write_text('"""A planted whole-number break."""\nisinstance(1, int)\n')
+        done = self.run_check()
+        self.assert_ends(done, 1, "check: failed: bools")
+        self.assertTrue(done.stdout.endswith("check: failed: bools\n"), done.stdout)
+        self.assertNotIn("core: passed", done.stdout)
+
+    def test_missing_bools_is_a_could_not_run(self):
+        (self.copy / "shared" / "check_bool_numbers.py").unlink()
+        done = self.run_check()
+        self.assert_ends(done, 2, "check: could not run: bools:")
+        self.assertTrue(done.stdout.splitlines()[-1].startswith("check: could not run: bools:"), done.stdout)
+        self.assertNotIn("core: passed", done.stdout)
 
     def test_a_lint_break_fails_the_lint_stage(self):
         (self.tests / "test_other.py").write_text(

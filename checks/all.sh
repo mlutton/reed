@@ -5,6 +5,7 @@
 #
 # Stages, in order, stopping at the first that fails:
 #   lint     shared/check_lint.py with Ruff, once per invocation
+#   bools    shared/check_bool_numbers.py, once per invocation
 #   core     tests/by_value/test_the_core_has_no_effects.py alone (the shared check; this
 #            repository's data is tests/by_value/core_check_data.json: root, core folder, core
 #            modules, allowed names)
@@ -35,8 +36,8 @@
 #   1  a stage failed (the last line names it)
 #   2  the check could not run (the repository root cannot be found or entered, a limit cannot be
 #      set, Python is under 3.12, no timeout, no version list, a listed Python is missing, in
-#      one-version mode $PYTHON is not listed, no temporary file can be made, or lint could
-#      not run, such as ruff missing or at the wrong version); one line says why
+#      one-version mode $PYTHON is not listed, no temporary file can be made, or lint or bools
+#      could not run, such as ruff missing or at the wrong version); one line says why
 #   3  an argument was given
 
 BUDGET_SECONDS=300
@@ -123,21 +124,28 @@ stage() {
     exit 1
 }
 
-(
-    ulimit -f "$FILE_BLOCKS" && ulimit -v "$ADDRESS_KB" || exit 125
-    exec timeout "$BUDGET_SECONDS" "$PYTHON" -B shared/check_lint.py
-) >"$output" 2>&1
-case $? in
-    0) echo "lint: passed" ;;
-    2) IFS= read -r reason < "$output"
-       printf 'check: could not run: lint: %s\n' "${reason#ruff: could not run: }" >&2
-       exit 2 ;;
-    *) echo "lint: failed"
-       cat "$output" >&2
-       echo "check: failed: lint"
-       exit 1 ;;
-esac
+source_stage() {
+    stage_name=$1
+    script=$2
+    prefix=$3
+    (
+        ulimit -f "$FILE_BLOCKS" && ulimit -v "$ADDRESS_KB" || exit 125
+        exec timeout "$BUDGET_SECONDS" "$PYTHON" -B "$script"
+    ) >"$output" 2>&1
+    case $? in
+        0) echo "$stage_name: passed" ;;
+        2) IFS= read -r reason < "$output"
+           printf 'check: could not run: %s: %s\n' "$stage_name" "${reason#"$prefix: could not run: "}" >&2
+           exit 2 ;;
+        *) echo "$stage_name: failed"
+           cat "$output" >&2
+           echo "check: failed: $stage_name"
+           exit 1 ;;
+    esac
+}
 
+source_stage lint shared/check_lint.py ruff
+source_stage bools shared/check_bool_numbers.py bools
 stage core discover -s tests/by_value -p test_the_core_has_no_effects.py
 stage tests discover -s tests
 # One "X.Y=path" a line; split on newlines only, so a path with a space stays whole.

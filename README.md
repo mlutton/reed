@@ -4,7 +4,7 @@ Reed holds coding standards that several repositories share, and small tools tha
 
 ## What belongs here
 
-Reed holds the rules every repository is held to and the checkers that enforce them: the shared coding standards, the shared core check, the shared lint check, the scan for text bound for somewhere public, and the command that shows a new test fails without its change.
+Reed holds the rules every repository is held to and the checkers that enforce them: the shared coding standards, the shared core check, the shared lint check, the whole-number check, the scan for text bound for somewhere public, and the command that shows a new test fails without its change.
 
 Before adding something, ask: does it check a repository, or its text, against the rules? If it does not, it belongs with whatever owns that job. That more than one repository would use it is not, by itself, a reason to put it here.
 
@@ -37,6 +37,7 @@ A repository connects it with one thing: a pinned commit of Reed, so that the co
 - `shared/test_the_core_has_no_effects.py`: a check that a repository's core folder is free of effects. Its docstring says what it allows and what data file it needs beside it.
 - `ruff-shared.toml` pins the Ruff version and selects the shared lint rules.
 - `shared/check_lint.py` runs Ruff and checks the repository's known breaks.
+- `shared/check_bool_numbers.py` checks Python whole-number tests.
 
 Make changes to shared files in Reed by pull request. Update a check's tests in the same pull request.
 
@@ -54,9 +55,22 @@ Use `--skip FOLDER` to omit files under a literal repository-relative folder pre
 
 The repository owns `ruff-known-breaks.txt`. Each line is `<count> <CODE> <path>`, with the repository-relative path taking the rest of the line. Blank lines and lines beginning with `#` are ignored. A missing list is empty. Run the script with `--write` to record current counts, then run it without `--write` to check them. Use the same skip folders for both runs. A listed count must match the current count and cannot exceed the count at the merge base with `origin/main`, measured with the current settings. For a rename Git detects between paths outside the skipped folders, the base count comes from the old path. Syntax errors in linted files always fail. A hosted job for a repository with a nonempty list needs full history and `origin/main` available locally. With actions/checkout, set `fetch-depth: 0`.
 
+## Whole-number tests
+
+Python's `isinstance(x, int)` accepts `True` and `False`. Use `type(x) is int` for an exact integer, or explicitly reject booleans with `isinstance(x, int) and not isinstance(x, bool)` when accepting integer subclasses. Include `bool` in the type expression when booleans are wanted.
+
+The files `shared/check_bool_numbers.py` and `shared/check_lint.py` are copied together, side by side, from one Reed commit.
+Run `python3 shared/check_bool_numbers.py` with Python 3.11 or later from the Git work tree. No Ruff or Ruff settings are needed. Repeat `--skip FOLDER` to omit literal repository-relative folder prefixes ending in `/`. Paths and skips are relative to the Git root.
+
+The check finds bare `isinstance` calls with two positional arguments and no keywords. It looks for `int` and `bool` by name, in tuple literals or in `|` unions. A `bool` test of the same expression counts when it is in the same lexical scope and statement (including a compound statement's header) or an earlier statement in that scope. The check does not track reassignment or whether the `bool` test actually guards the value. A test whose type expression names `bool` among other types, such as `(bool, int)`, counts too.
+
+Known gaps include type constants, `builtins.int`, `numbers.Integral`, `Union[...]`, tuple concatenation and unpacking, conditional type expressions, calls to `isinstance` by another name, `issubclass(type(x), int)`, `int.__instancecheck__(x)`, `case int()`, equality, membership tests and `int(x)` conversion.
+
+File selection is the lint check's. It checks regular Python files tracked by Git or untracked and unignored, including tests. It omits links, deleted files and nested repositories. A file whose name does not end in `.py` or `.pyi` is selected only when its `#!` line names `python`. This leaves out files such as `.pyw` and `.PY` without such a line and scripts starting with `#!/usr/bin/env -S uv run`. Git does not list files in untracked folders it cannot open.
+
 ## Tests
 
-`./checks/all.sh` runs every check: lint once, then the shared core check on `reed/core`, then all the tests. The hosted job runs the same file. The Python versions are listed in `checks/python-versions`.
+`./checks/all.sh` runs lint, the whole-number check, the shared core check on `reed/core`, then all the tests. The hosted job runs the same file. The Python versions are listed in `checks/python-versions`.
 
 ## Commit hooks
 
