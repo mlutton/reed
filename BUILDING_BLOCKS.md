@@ -8,13 +8,13 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 
 ## Shared standards
 
-- **B1.** Reed holds the source of the shared standards, core check, lint settings and lint check; a copy elsewhere is made from it.
-  Code: `CODING_STANDARDS_SHARED.md`, `shared/test_the_core_has_no_effects.py`, `ruff-shared.toml`, `shared/check_lint.py`.
-  Record: `AGENTS.md`.
+- **B1.** Reed holds the source of the shared standards, core check, lint settings, lint check and whole-number check; a copy elsewhere is made from it.
+  Code: `CODING_STANDARDS_SHARED.md`, `shared/test_the_core_has_no_effects.py`, `ruff-shared.toml`, `shared/check_lint.py`,
+  `shared/check_bool_numbers.py`. Record: `AGENTS.md`.
   Check: `tests/by_value/test_the_copy_of_the_shared_check.py`, in part.
 - **B2.** A shared file is changed at its source and copied out again, never edited where it was copied to.
-  Code: `CODING_STANDARDS_SHARED.md`, `shared/test_the_core_has_no_effects.py`, `ruff-shared.toml`, `shared/check_lint.py`.
-  Record: `AGENTS.md`.
+  Code: `CODING_STANDARDS_SHARED.md`, `shared/test_the_core_has_no_effects.py`, `ruff-shared.toml`, `shared/check_lint.py`,
+  `shared/check_bool_numbers.py`. Record: `AGENTS.md`.
   Check: `tests/by_value/test_the_copy_of_the_shared_check.py`, in part.
 
 ## Design of every tool
@@ -46,6 +46,9 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 - **B11.** A fault in a new guard's own code refuses; only a guard over open input may let the input through, as **Fail closed** allows, and documents it.
   Code: `reed/shell/private_scan.py`. Record: `CODING_STANDARDS_SHARED.md`.
   Check: `tests/test_private_scan_cli.py`, in part.
+- **B21.** A check that a value is a whole number refuses True and False.
+  Code: `shared/check_bool_numbers.py`. Record: `shared/check_bool_numbers.py`.
+  Check: `shared/check_bool_numbers.py`, run by `checks/all.sh`, in part.
 
 ## Settings
 
@@ -78,7 +81,7 @@ check (`in part` when it holds only part of the rule), `review` when only a read
 
 - **B19.** A repository connects a Reed tool by a pinned commit of Reed, and takes the shared files it uses as byte-for-byte copies.
   Code: `reed/shell/private_scan.py`, `reed/shell/on_base.py`, `shared/test_the_core_has_no_effects.py`, `CODING_STANDARDS_SHARED.md`,
-  `ruff-shared.toml`, `shared/check_lint.py`. Record: `README.md`.
+  `ruff-shared.toml`, `shared/check_lint.py`, `shared/check_bool_numbers.py`. Record: `README.md`.
   Check: `review`.
 - **B20.** A test run against a base commit counts as red only when an assertion failed; a load or run error alone is inconclusive.
   Code: `reed/core/onbase.py`. Record: `README.md`.
